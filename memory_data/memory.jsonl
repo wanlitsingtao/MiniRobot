@@ -1,0 +1,108 @@
+{"type":"entity","name":"会话记录-20250115","entityType":"会话记录","observations":["用户询问了关于记忆功能的跨会话持久化问题","用户想知道是否能在未来会话中保留记忆","当前知识图谱为空，没有之前的记忆记录"]}
+{"type":"entity","name":"Mini-Agent 页面交互界面","entityType":"project","observations":["Mini-Agent 的网页交互界面项目，用于提供图形化的 AI 聊天界面","经历了多个版本的迭代：V1 简单演示页面、V3.1 Flask+WebSocket 完整UI、V4.0 FastAPI+WebSocket 流式对话"]}
+{"type":"entity","name":"dashboard/index.html","entityType":"file","observations":["Mini-Agent 的主交互界面HTML文件","位于 workdir/dashboard/index.html","现代聊天界面风格，包含顶栏、消息列表、欢迎页、输入区","支持 WebSocket 实时通信，显示消息气泡、工具调用卡片、思考过程","紫色主题色系(#6366f1)，响应式设计","包含连接状态指示、Toast通知、欢迎页面提示语","支持 Markdown 格式渲染（代码块、加粗、行内代码）","JavaScript 前端代码约 720 行"]}
+{"type":"entity","name":"workdir/web_server.py","entityType":"file","observations":["Mini-Agent Dashboard V3.1 后端服务器","基于 Flask 框架开发","使用 simple_websocket 实现 WebSocket 实时推送","消息队列架构：网页输入→队列存储→Claude处理→WebSocket推送","提供 REST API：/api/send, /api/result, /api/execute, /api/pending","支持 WebSocket 广播工具调用状态和进度","运行在 http://127.0.0.1:5000"]}
+{"type":"entity","name":"workdir/server_fastapi.py","entityType":"file","observations":["Mini-Agent AI Chat V4.0 后端服务器","基于 FastAPI + Uvicorn 开发","真正的 AI 对话界面：FastAPI + WebSocket 流式推送","集成 Mini-Agent 核心，初始化 Agent 和所有工具","实时推送每一步的思考、工具调用和执行结果","支持 llm.generate 异步调用","运行在 http://127.0.0.1:5000"]}
+{"type":"entity","name":"workdir/demo_page.html","entityType":"file","observations":["Mini-Agent 网页交互演示页面（早期版本）","紫色渐变主题，卡片式布局","包含计数器交互、表单填写、提交/重置功能","用于 Playwright 自动化测试演示","基础的前端交互展示页面"]}
+{"type":"entity","name":"workdir/test_interaction.py","entityType":"file","observations":["使用 Playwright 进行网页交互自动化测试的脚本","测试计数器、表单填写、提交、重置等功能","截图保存测试过程中的各个状态","验证表单必填校验等错误处理场景"]}
+{"type":"entity","name":"workdir/test_dashboard.py","entityType":"file","observations":["对 dashboard 界面的 Playwright 测试脚本","测试 WebSocket 连接、消息发送、聊天界面功能"]}
+{"type":"entity","name":"workdir/test_live_dashboard.py","entityType":"file","observations":["对 live_demo 界面的 Playwright 测试脚本","测试工具选择、消息发送与接收等功能"]}
+{"type":"entity","name":"workdir/test_taskboard.py","entityType":"file","observations":["对 task-board 看板界面的 Playwright 测试脚本"]}
+{"type":"entity","name":"Flask 版本 (V3.1)","entityType":"version","observations":["基于 Flask 框架，使用消息队列架构","使用 simple_websocket 实现 WebSocket","网页输入→队列存储→Claude处理→WebSocket推送结果","支持 REST API 和 WebSocket 混合架构"]}
+{"type":"entity","name":"FastAPI 版本 (V4.0)","entityType":"version","observations":["基于 FastAPI + Uvicorn 框架","直接集成 Mini-Agent 核心","WebSocket 流式推送，实时展示思考、工具调用、结果","支持异步工具执行和 llm.generate 调用","更先进的架构设计"]}
+{"type":"entity","name":"用户偏好","entityType":"偏好","observations":["用户希望Mini-Agent能跨会话记住对话内容","用户是Mini-Agent项目的开发者/使用者","用户关注AI助手的记忆持久化功能","用户名叫**万里**"]}
+{"type":"entity","name":"Mini-Agent 核心项目","entityType":"project","observations":["位于 E:\\AIPG\\Mini-Agent","基于 MiniMax 的 AI 助手，支持丰富的工具集和专业技能","核心能力包括：文件操作、Bash执行、MCP工具、专业技能","使用 Progressive Disclosure 动态加载技能","Python环境使用 uv 管理"]}
+{"type":"entity","name":"dashboard 界面当前状态","entityType":"项目状态","observations":["V4.0 FastAPI版本已基本完成","前端HTML约720行JavaScript代码","支持WebSocket流式推送、Markdown渲染、工具调用卡片","紫色主题(#6366f1)响应式设计","支持连接状态指示、Toast通知"]}
+{"type":"entity","name":"会话记录-完整历史","entityType":"会话记录","observations":["讨论了Mini-Agent页面交互界面的V3.1(V1演示页面→V3.1 Flask+WebSocket→V4.0 FastAPI+WebSocket)版本演进","构建了完整的前端聊天界面 dashboard/index.html","构建了Flask后端 web_server.py 和FastAPI后端 server_fastapi.py","用户对跨会话记忆持久化功能有强烈需求","用户期望AI助手能在不同会话间保持上下文连续性","用户询问'还记得我们吗'，期望被记住"]}
+{"type":"entity","name":"万里","entityType":"用户","observations":["用户名叫万里，昵称 wanli","Mini-Agent 项目的开发者和使用者","还有一个项目位于 E:\\LingMa\\WordStyle","对跨会话记忆持久化有强烈需求","希望AI能记住所有的对话内容"]}
+{"type":"entity","name":"对话记忆档案","entityType":"记忆文件","observations":["位于 conversation_memory.md","完整的Markdown格式对话历史记录","包含用户信息、项目详情、版本演进、对话摘要","最后更新于2025-01-15"]}
+{"type":"entity","name":"记忆持久化方案","entityType":"概念","observations":["方案一：文件持久化存储（推荐起步）","方案二：数据库存储（更健壮）","方案三：集成到Dashboard界面","用户最终要求将所有对话内容完整记住"]}
+{"type":"entity","name":"E:\\LingMa\\WordStyle","entityType":"项目目录","observations":["用户提到的另一个项目目录","可能是一个文档或样式相关的项目","目前没有更多详细信息，需要用户进一步说明"]}
+{"type":"entity","name":"mini_agent/tools/memory_loader.py","entityType":"file","observations":["Mini-Agent 的记忆加载模块","支持从 JSON、Markdown、JSONL 三种格式自动加载记忆","包含 load_memory() 主入口函数","包含 save_conversation_summary() 保存对话摘要","包含 update_user_info() 更新用户信息","包含 format_memory_prompt() 格式化记忆为系统提示","记忆注入到 system prompt 中，启动时自动可见"]}
+{"type":"entity","name":"自动加载记忆机制","entityType":"功能","observations":["在 CLI 启动流程的步骤7中实现","启动时自动搜索 memory_data/conversation_history.json","加载后格式化为文本注入到 system prompt 的 Workspace Context 前","启动时显示 💾 提示符表示记忆已加载","支持增量保存新的对话内容"]}
+{"type":"entity","name":"WordStyle 项目 (E:\\LingMa\\WordStyle)","entityType":"project","observations":["文档转换工具，主功能为Word文档风格映射、情绪转换、自动答题句插入","核心文件：app.py (2051行 Streamlit应用) + doc_converter.py (2060行 转换核心)","已架构重构V4.0：模块化为 config.py, utils.py, user_manager.py, comments_manager.py","有 FastAPI 生产后端 (backend/)：Celery+Postgres+Redis+Docker","根目录有71个Python文件，大量临时/测试/fix脚本需清理","app.py 中仍有重复的配置常量和工具函数（冗余代码）","完善的中文文档体系记录每个版本变更"]}
+{"type":"entity","name":"跨会话记忆持久化机制","entityType":"system","observations":["三層存储体系：JSON结构化 + Markdown可读 + 知识图谱关系","启动时自动加载，通过 system_prompt 注入到AI上下文中","已验证：成功加载4个历史会话",".memory_loaded 标记文件记录最后加载时间"]}
+{"type":"entity","name":"会话5：记忆验证与WordStyle分析","entityType":"conversation","observations":["日期：2026-05-07","验证了自动加载记忆机制正常工作，成功加载4个历史会话","确认了工作目录为 E:\\AIPG\\Mini-Agent","对 E:\\LingMa\\WordStyle 进行了全面的代码库审计","发现71个Python文件，大量临时脚本需清理","发现 app.py 中有重复代码需重构"]}
+{"type":"entity","name":"mini_agent/tools/save_memory_tool.py","entityType":"file","observations":["记忆持久化工具模块","提供 save_conversation_summary 工具（AI主动保存会话摘要）","提供 update_memory_entities 工具（AI主动更新实体信息）","同时更新 Markdown 记忆文件","注册在 cli.py 的 add_workspace_tools() 中"]}
+{"type":"entity","name":"记忆系统 V2 升级","entityType":"feature","observations":["新增退出时自动保存会话摘要","新增 save_conversation_summary 和 update_memory_entities 工具","所有退出路径集成自动保存","更新 system_prompt.md 指导AI管理记忆","2026-05-07 完成升级"]}
+{"type":"entity","name":"WordStyle 架构总览","entityType":"architecture","observations":["三层架构: Streamlit前端(app.py) → 业务逻辑层(data_manager.py, doc_converter.py) → 数据层(API/Supabase/Local)","前端 Streamlit Cloud 部署, 后端 FastAPI Render 部署","三大核心功能: 风格映射转换、语气转换(祈使→陈述)、答题句插入","三种数据模式: local(JSON/SQLite)、supabase(PostgreSQL直接连接)、api(通过FastAPI后端)","用户无需注册登录，基于设备浏览器指纹自动识别"]}
+{"type":"entity","name":"E:\\LingMa\\WordStyle\\backend","entityType":"directory","observations":["FastAPI 后端应用目录","包含 app/ (主应用)、alembic/ (数据库迁移)、venv/ (虚拟环境)","app/ 下有 api/ (路由)、core/ (配置/安全/数据库)、models.py (ORM模型)","api/ 路由: admin.py (管理端)、users.py (用户端)、auth.py (认证)、wechat.py (微信)、payments.py (支付)、feedback.py (反馈)、monitoring.py (监控)","部署在 Render 平台 https://wordstyle-backend.onrender.com","存在 backend/backend/ 嵌套目录导致部署版本缺失端点的问题"]}
+{"type":"entity","name":"WordStyle 文档体系","entityType":"documentation","observations":["README.md: 项目概述（桌面版核心功能描述）","README_WEB.md: Streamlit Web版文档（MVP特性、免费/付费模式）","backend/README.md: FastAPI后端文档（描述PostgreSQL+Redis+Celery架构但实际未实现）","更新日志.md: 从v1.0到v4.1的完整版本历史","BUGFIX_temp_userid_*.md: temp_用户ID问题修复文档","PROJECT_REVIEW_*.md: 问题复盘","CODE_PRINCIPLES_REVIEW.md: 代码原则审查","DEPLOY_GUIDE_*.md: 部署指南","文档存在多个矛盾: 后端README与实际API不匹配、版本号不统一"]}
+{"type":"entity","name":"WordStyle 部署配置","entityType":"documentation","observations":["streamlit Cloud: https://wordstyle.streamlit.app/","Render后端: https://wordstyle-backend.onrender.com","secrets.toml: Streamlit Cloud密钥配置（含BACKEND_URL、Supabase配置）",".env: 本地环境变量",".env.production: 生产环境变量（版本号3.0.0）","render.yaml: Render部署配置（Free plan, uvicorn启动）","docker-compose.yml: Docker部署（PostgreSQL 15-alpine + Redis）","backend/config.py: 读取Streamlit Secrets的配置逻辑","已知BUG: secrets.toml使用[backend]嵌套但config.py曾读顶层，已修复"]}
+{"type":"entity","name":"WordStyle 核心业务流程","entityType":"documentation","observations":["用户访问页面 -> 浏览器User-Agent -> MD5设备指纹 -> POST /users/by-device -> 返回user_id","如果用户存在: 返回已有用户数据(paragraphs_remaining=10000)","如果用户不存在: 创建新用户,分配FREE_PARAGRAPHS_DAILY=10000段落","第二步: POST /users/{id}/claim-free -> 检查last_claim_date -> 重置段落额度","第三步: 上传源文件+模板文件 -> 选择风格/语气/答题配置 -> 执行doc_converter转换","第四步: 扣除段落额度 -> 更新total_converted/total_paragraphs_used -> save_user_data -> 提供下载"]}
+{"type":"entity","name":"WordStyle 已修复问题清单","entityType":"documentation","observations":["temp_用户ID+0额度: 根因为Secrets.toml嵌套结构导致config读取不到BACKEND_URL, 回退到local模式失败","/users/by-device端点缺失: 部署的backend/app/版本没有该端点(内层backend/backend/才有)","ImportError: from config import FREE_PARAGRAPHS_DAILY在backend目录找不到config.py","数据库字段缺失: device_fingerprint和last_claim_date列通过Alembic迁移添加","循环toast问题: app.py中两处claim_free_paragraphs调用导致重复欢迎提示"]}
+{"type":"entity","name":"WordStyle 遗留未解决问题","entityType":"documentation","observations":["文件清理目录配置错误: cleanup搜素conversion_results/但文件保存在当前工作目录","临时文件不自动清理: temp_source_*和temp_template_*文件从不删除","local模式字段名不一致: data_manager.py第98行使用paragraphs_used而非total_paragraphs_used","文档版本号矛盾: .env.example 1.0.0 vs .env.production 3.0.0 vs 代码默认1.0.0","支付接口仅模拟: 返回MOCK_QR_CODE, 未集成真实支付SDK","无自动化测试: backend/tests/目录为空","无CI/CD: .github/workflows/不存在","backend/backend/嵌套目录存在重复代码"]}
+{"type":"entity","name":"WordStyle 文件清单(核心)","entityType":"documentation","observations":["app.py - Streamlit主应用 1767行","config.py - 集中配置 224行","data_manager.py - 数据访问层 ~1000行","doc_converter.py - 转换引擎 2060行/89KB","user_manager.py - 用户管理(JSON持久化)","task_manager.py - 任务管理(SQLite)","comments_manager.py - 评论管理","utils.py - 工具函数 111行","admin_dashboard.py - Streamlit管理面板","admin_web.py - 管理员Web界面","backend/app/main.py - FastAPI入口","backend/app/models.py - ORM模型 6个表","backend/app/api/admin.py - 管理API(用户/任务/统计)","backend/app/api/users.py - 用户API","backend/app/api/payments.py - 支付API(模拟)","backend/app/core/config.py - 后端配置","更新日志.md - 版本历史v1.0-v4.1"]}
+{"type":"entity","name":"E:\\LingMa\\WSprj\\data_manager.py","entityType":"file","observations":["统一数据访问层，支持local/supabase/api三种模式","2026-05-18 BUGFIX: 修复了8个函数中API模式URL缺少/api前缀的问题","修复函数: get_all_configs, get_config, update_config, init_default_configs, batch_update_configs","修复函数: get_file_list, delete_files, get_storage_stats","修复内容: /admin/configs -> /api/admin/configs（配置管理API）","修复内容: /admin/files -> /api/admin/files（文件管理API）"]}
+{"type":"entity","name":"WSprj 系统配置页面调试问题分析 (2026-05-18)","entityType":"analysis","observations":["系统配置页面显示 API 响应 success:false, data:[]，无法加载配置数据","config.py 检测到 DATA_SOURCE=api, BACKEND_URL=https://wstest-backend-1xfg.onrender.com, USE_SUPABASE=true","后端 /health 健康检查正常（200）","后端实际数据正常：/api/admin/configs 返回5个配置项（paragraph_price=0.001, free_paragraphs_daily=15000, admin_contact, max_file_size_mb=200, maintenance_mode=true）","关键发现：/api/admin/configs 配置项中 maintenance_mode=true 已正确保存到数据库","免费额度已从默认10000改为15000，最大文件从50改为200"]}
+{"type":"entity","name":"WSprj 维护模式已生效 (2026-05-18)","entityType":"status","observations":["maintenance_mode 已在数据库中设为 'true'（2026-05-18T12:17:26更新）","后端 API /api/admin/config/maintenance_mode 返回 config_value=true","用户页面(app.py)在模块加载时调用 get_config('maintenance_mode')，通过API模式读取后端","get_config() 在API模式下调用 {BACKEND_URL}/api/admin/config/{key}，路径正确","后端返回的数据中 maintenance_mode=true，符合预期","用户页面刷新后应显示维护页面，但用户反馈没有出现维护页面"]}
+{"type":"entity","name":"WSprj get_config 路径验证 (2026-05-18)","entityType":"code_analysis","observations":["data_manager.py 中的 get_config() 函数在API模式下使用路径 /api/admin/config/{key} （第1285行），路径正确","之前的历史会话提到旧版本缺少 /api 前缀，但当前代码已修复","通过直接测试后端 /api/admin/config/maintenance_mode 返回200，config_value=true","app.py 在第76-92行检查维护模式，在模块导入时调用 get_config('maintenance_mode')","维护模式检查代码：if maintenance_mode and maintenance_mode.lower() == 'true': 则显示维护页面并 st.stop()","如果 get_config 返回 None，检查条件不满足，不会显示维护页面"]}
+{"type":"entity","name":"WSprj docs 编程原则 (2026-05-18)","entityType":"documentation","observations":["程序改法修改规则.txt：分层模块化、修改前先分析问题原因提供方案并得到认可、不破坏已有功能","代码同步原则.txt：对比工程目录和发布目录代码、同步所有修改、数据库变更生成升级脚本","数据源模式切换指南.md：详细说明了local/supabase/api三种模式的切换方法和适用场景","系统配置功能需求提取.md：列出了所有配置项及其是否需要动态配置的评估","维护模式功能实现说明.md：详细说明了维护模式的完整实现方案和测试方法","系统配置云端部署问题排查.md：记录了云端部署系统配置时的常见问题和排查步骤"]}
+{"type":"entity","name":"免费额度显示与领取不一致Bug","entityType":"bug","observations":["Bug#010: 系统配置页面将free_paragraphs_daily设为15000，显示正常，但领取时只给10000","根因: 后端users.py的claim-free端点使用settings.FREE_PARAGRAPHS_DAILY硬编码(10000)，而非查询config表的动态配置","显示链路: get_config('free_paragraphs_daily')查询config表返回15000 ✅","领取链路: POST /users/{user_id}/claim-free -> settings.FREE_PARAGRAPHS_DAILY=10000 ❌","影响: 管理员配置15000无效，用户每次领取被重置为10000，覆盖了数据库中的正确值","涉及文件: backend/app/api/users.py L90, backend/app/core/config.py L115"]}
+{"type":"entity","name":"backend/app/core/config.py","entityType":"file","observations":["后端核心配置文件，使用Pydantic的BaseSettings","第115行: FREE_PARAGRAPHS_DAILY: int = 10000 硬编码每日免费段落数","支持从.env文件和环境变量读取配置","claim-free端点直接使用该硬编码值，而非查询config表"]}
+{"type":"entity","name":"backend/app/api/users.py","entityType":"file","observations":["用户API路由文件","包含claim_free_paragraphs端点(POST /{user_id}/claim-free)","第90行使用settings.FREE_PARAGRAPHS_DAILY硬编码值, 应为查询config表","第91行: 将user.paragraphs_remaining直接覆盖为硬编码值10000"]}
+{"type":"entity","name":"WSprj配置表数据","entityType":"data","observations":["free_paragraphs_daily=15000(由管理员在系统配置页面设置)","maintenance_mode=true","paragraph_price=0.001","admin_contact=微信号：abao_and_friends","max_file_size_mb=200","get_config()从config表读取动态配置正确返回15000"]}
+{"type":"entity","name":"Bug#010修复-免费额度领取改为读取动态配置","entityType":"bug_fix","observations":["关联Bug#010：系统配置页面将free_paragraphs_daily设为15000，但领取时只给10000","修复原则：按照docs/程序改法修改规则.txt执行","修复方式：将claim-free端点中的硬编码FREE_PARAGRAPHS_DAILY改为从config表读取动态配置","回退保护：若config表中无记录，则回退到原有硬编码值"]}
+{"type":"entity","name":"backend/app/api/admin.py修改","entityType":"file_change","observations":["修改1: get_or_create_user_by_device_api()中创建新用户时，新用户初始额度从config表读取free_paragraphs_daily动态配置(L227-231)","修改2: claim_free_paragraphs()中领取免费额度时，从config表读取free_paragraphs_daily动态配置(L497-501)","将FREE_PARAGRAPHS_DAILY导入别名改为FALLBACK_FREE_PARAGRAPHS作为回退值"]}
+{"type":"entity","name":"backend/app/api/users.py修改","entityType":"file_change","observations":["新增导入: from app.models import User, SystemConfig (L10，新增SystemConfig)","修改: claim_free_paragraphs()中领取免费额度时，从config表读取free_paragraphs_daily动态配置(L90-94)","使用settings.FREE_PARAGRAPHS_DAILY作为回退值"]}
+{"type":"entity","name":"WSprj 分析原则","entityType":"rule","observations":["对于WSprj项目相关的代码问题，只能分析原因和提供修复方案，不能自动修改代码","必须等用户明确授权后再动手修改","这条规则适用于所有WSprj/WordStyle项目的代码问题排查和修复"]}
+{"type":"entity","name":"dashboard/server.py 会话标题持久化","entityType":"bugfix","observations":["新增 current_conv_title 变量在 websocket_chat 中跟踪会话标题","新增 conv_title_for_save 变量保存写入文件的标题","save_conv 处理同步更新 conv_title_for_save = title","rename_conv 处理同步更新 current_conv_title 和 conv_title_for_save","load_conv 处理从文件还原 current_conv_title","WebSocket断开自动保存用 conv_title_for_save 而非从消息截取"]}
+{"type":"entity","name":"dashboard/server.py 上传文件访问路由","entityType":"bugfix","observations":["新增 GET /uploads/{filename} 路由提供上传文件访问","路径穿越安全校验：确保访问路径在 uploads 目录内","upload_file 中增加文件名清理(re.sub 移除非安全字符)"]}
+{"type":"entity","name":"dashboard/index.html 粘贴上传","entityType":"feature","observations":["textarea 新增 onpaste=handlePaste(event) 事件","新增 handlePaste() 函数处理剪贴板文件","支持粘贴图片和文件，自动上传并添加到预览区"]}
+{"type":"entity","name":"Robot 界面实时工具执行展示","entityType":"bugfix","observations":["2026-05-26 修复: 工具执行过程中不显示中间过程的bug","问题根因: (1) showStepProgress 中步骤详情默认折叠(display:none)，用户看不到中间状态 (2) 后端一次性推送大量消息，浏览器批量渲染 (3) 缺少工具参数和结果展示，用户不知道工具在做什么","修复目标: 实时逐步展示每个工具的执行过程，包括参数预览和结果摘要"]}
+{"type":"entity","name":"Robot 实时展示修复——server.py 改动","entityType":"bugfix","observations":["tool_start 新增携带 arguments(参数预览) 字段，截取参数的前80字符","tool_end 新增携带 result(结果摘要) 字段，截取结果前200字符","新增 step_total 字段告知本轮工具总数","每个工具执行前后添加 asyncio.sleep(0.01) 10ms延迟让浏览器有时间渲染"]}
+{"type":"entity","name":"Robot 实时展示修复——index.html 改动","entityType":"bugfix","observations":["showStepProgress 默认展开步骤详情(display:block)而非折叠(display:none)","每个工具项新增 step-tool-args 区域显示输入的参数","工具完成时动态添加 step-tool-result 行显示执行结果摘要","ensureStepPanelExpanded 改为只展开最新步骤，老的保持折叠","completeCurrentStep 完成时图标由🔧→✅，并自动折叠刚完成的步骤","collapseStepPanel 修复控制条点击时的事件冒泡问题"]}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"dashboard/index.html","relationType":"包含主界面"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/web_server.py","relationType":"包含后端服务器"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/server_fastapi.py","relationType":"包含后端服务器"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/demo_page.html","relationType":"包含演示页面"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"Flask 版本 (V3.1)","relationType":"包含版本"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"FastAPI 版本 (V4.0)","relationType":"包含版本"}
+{"type":"relation","from":"Flask 版本 (V3.1)","to":"workdir/web_server.py","relationType":"实现于"}
+{"type":"relation","from":"FastAPI 版本 (V4.0)","to":"workdir/server_fastapi.py","relationType":"实现于"}
+{"type":"relation","from":"FastAPI 版本 (V4.0)","to":"dashboard/index.html","relationType":"使用界面"}
+{"type":"relation","from":"Flask 版本 (V3.1)","to":"dashboard/index.html","relationType":"使用界面"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/test_interaction.py","relationType":"包含测试脚本"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/test_dashboard.py","relationType":"包含测试脚本"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/test_live_dashboard.py","relationType":"包含测试脚本"}
+{"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/test_taskboard.py","relationType":"包含测试脚本"}
+{"type":"relation","from":"用户偏好","to":"会话记录-完整历史","relationType":"关注"}
+{"type":"relation","from":"用户偏好","to":"Mini-Agent 核心项目","relationType":"使用"}
+{"type":"relation","from":"用户偏好","to":"dashboard 界面当前状态","relationType":"涉及"}
+{"type":"relation","from":"会话记录-完整历史","to":"Mini-Agent 核心项目","relationType":"讨论"}
+{"type":"relation","from":"会话记录-完整历史","to":"dashboard 界面当前状态","relationType":"讨论"}
+{"type":"relation","from":"万里","to":"Mini-Agent 页面交互界面","relationType":"开发"}
+{"type":"relation","from":"万里","to":"E:\\LingMa\\WordStyle","relationType":"拥有项目"}
+{"type":"relation","from":"万里","to":"对话记忆档案","relationType":"创建了"}
+{"type":"relation","from":"万里","to":"记忆持久化方案","relationType":"关注"}
+{"type":"relation","from":"对话记忆档案","to":"Mini-Agent 页面交互界面","relationType":"记录了"}
+{"type":"relation","from":"对话记忆档案","to":"会话记录-完整历史","relationType":"包含了"}
+{"type":"relation","from":"对话记忆档案","to":"记忆持久化方案","relationType":"引用了"}
+{"type":"relation","from":"自动加载记忆机制","to":"mini_agent/tools/memory_loader.py","relationType":"实现于"}
+{"type":"relation","from":"自动加载记忆机制","to":"万里","relationType":"服务于"}
+{"type":"relation","from":"自动加载记忆机制","to":"对话记忆档案","relationType":"读取"}
+{"type":"relation","from":"自动加载记忆机制","to":"memory_data/conversation_history.json","relationType":"加载"}
+{"type":"relation","from":"mini_agent/tools/memory_loader.py","to":"mini_agent/cli.py","relationType":"被集成于"}
+{"type":"relation","from":"万里","to":"WordStyle 项目 (E:\\LingMa\\WordStyle)","relationType":"拥有"}
+{"type":"relation","from":"跨会话记忆持久化机制","to":"mini_agent/tools/memory_loader.py","relationType":"实现于"}
+{"type":"relation","from":"跨会话记忆持久化机制","to":"memory_data/conversation_history.json","relationType":"存储于"}
+{"type":"relation","from":"跨会话记忆持久化机制","to":"conversation_memory.md","relationType":"存储于"}
+{"type":"relation","from":"会话5：记忆验证与WordStyle分析","to":"跨会话记忆持久化机制","relationType":"验证了"}
+{"type":"relation","from":"会话5：记忆验证与WordStyle分析","to":"WordStyle 项目 (E:\\LingMa\\WordStyle)","relationType":"分析了的"}
+{"type":"relation","from":"跨会话记忆持久化机制","to":"mini_agent/tools/save_memory_tool.py","relationType":"实现于"}
+{"type":"relation","from":"记忆系统 V2 升级","to":"mini_agent/tools/save_memory_tool.py","relationType":"创建了"}
+{"type":"relation","from":"记忆系统 V2 升级","to":"mini_agent/tools/memory_loader.py","relationType":"改进了"}
+{"type":"relation","from":"记忆系统 V2 升级","to":"mini_agent/cli.py","relationType":"修改了"}
+{"type":"relation","from":"记忆系统 V2 升级","to":"mini_agent/config/system_prompt.md","relationType":"更新了"}
+{"type":"relation","from":"Mini-Agent Robot 界面 (Web Dashboard)","to":"dashboard/server.py","relationType":"runs_on"}
+{"type":"relation","from":"Mini-Agent Robot 界面 (Web Dashboard)","to":"dashboard/index.html","relationType":"serves"}
+{"type":"relation","from":"Mini-Agent Robot 界面 (Web Dashboard)","to":"Robot 界面功能特性","relationType":"has_features"}
+{"type":"relation","from":"Mini-Agent Robot 界面 (Web Dashboard)","to":"dashboard/conversations/","relationType":"stores_data_in"}
+{"type":"relation","from":"Mini-Agent Robot 界面 (Web Dashboard)","to":"start-robot.bat","relationType":"launched_by"}
+{"type":"relation","from":"Mini-Agent Robot 界面 (Web Dashboard)","to":"start-robot-plus.bat","relationType":"launched_by"}
+{"type":"relation","from":"Mini-Agent Robot 界面 (Web Dashboard)","to":"MiniAgentRobot (Windows Service)","relationType":"runs_as_service"}
+{"type":"relation","from":"MiniAgentRobot (Windows Service)","to":"dashboard/server.py","relationType":"executes"}
+{"type":"relation","from":"start-robot.bat","to":"dashboard/server.py","relationType":"runs"}
+{"type":"relation","from":"start-robot-plus.bat","to":"dashboard/server.py","relationType":"runs"}
+{"type":"relation","from":"install-service.bat","to":"MiniAgentRobot (Windows Service)","relationType":"configures"}
+{"type":"relation","from":"manage-service.bat","to":"MiniAgentRobot (Windows Service)","relationType":"manages"}

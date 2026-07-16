@@ -1,0 +1,17 @@
+{
+  "title": "考试系统",
+  "messages": [
+    {
+      "role": "user",
+      "content": "熟悉E:\\LingMa\\exmsys目录下所有的文件，完全掌握这个工程，我们这个会话下的工作内容就是改进这个程序。"
+    },
+    {
+      "role": "assistant",
+      "content": "好的，我已经完全掌握了这个工程。下面是对整个系统的全面总结：\n\n---\n\n## 📚 心理咨询师考试背题系统 — 工程全览\n\n### 项目概况\n这是一个基于 **Streamlit** 的本地单机 C/S 应用，用于**心理咨询师考试**的背题训练系统。数据存储已从 JSON 文件迁移到 **SQLite** 数据库。\n\n### 技术栈\n- **前端/框架**：Streamlit\n- **数据库**：SQLite (WAL模式)\n- **文档解析**：python-docx（解析docx题库文件）\n- **Python版本**：3.13/3.14\n\n### 目录结构\n```\nexmsys/\n├── app.py                    # 主入口，侧边栏导航+页面路由\n├── start.bat                 # 启动脚本（端口8510）\n├── .streamlit/config.toml    # Streamlit配置\n├── pages/                     # 页面模块（7个）\n│   ├── statistics.py         # 首页-数据统计（错题统计、掌握度分析、答题统计、考试记录）\n│   ├── specialized.py        # 专项训练（综合训练+11个知识板块）\n│   ├── mock_exam.py          # 模拟考试（心理学综合+咨询实务，两科独立计时）\n│   ├── consolidation.py      # 巩固练习（消退型/波动型/遗忘预警/不确定题目）\n│   ├── wrongbook.py          # 错题本（错题解析+做错题双模式）\n│   ├── mnemonic.py           # 助记助学（数字记忆表+人名速查+量表相关+不确定题目）\n│   └── settings.py           # 配置管理（题库导入+系统设置）\n├── utils/                     # 工具模块\n│   ├── data_access.py        # 数据访问层（SQLite实现，1500+行）\n│   ├── data_manager.py       # 数据管理器（业务逻辑层，1200+行）\n│   └── parser.py             # docx题库解析器\n├── data/                      # 数据文件\n│   ├── exmsys.db             # SQLite主数据库\n│   └── backup/               # 备份目录\n├── exmbase/                   # 题库源文件（docx格式）\n├── docs/                      # 文档（Bug修复记录）\n└── temp/                      # 临时文件\n```\n\n### 核心数据流\n```\napp.py (入口)\n  ├─ 侧边栏导航选择\n  ├─ 根据exam_type过滤题目\n  └─ 路由到各页面\n  \nutils/data_manager.py (业务逻辑)\n  ├─ 题目抽取（优先级排序：错题>未做题>旧题）\n  ├─ 答案判断\n  ├─ 掌握度计算\n  └─ 代理到 data_access.py\n\nutils/data_access.py (数据访问)\n  └─ SQLite实现（CRUD操作）\n```\n\n### 数据库表结构\n| 表名 | 用途 |\n|------|------|\n| `questions` | 题库（含案例题关联） |\n| `case_studies` | 案例背景 |\n| `question_stats` | 答题统计（正确/错误次数、掌握度、置信度等） |\n| `wrong_questions` | 错题本 |\n| `answer_records` | 答题过程记录 |\n| `exam_records` | 训练/考试记录 |\n| `mock_exam_records` | 模拟考试记录 |\n| `study_records` | 背题历史记录 |\n| `config` | 系统配置 |\n| `drafts` | 答题草稿（自动保存/恢复） |\n\n### 各功能模块\n\n1. **首页 / 数据统计** - 错题统计、知识掌握度分析（6级掌握度）、答题统计、考试记录\n2. **专项训练** - 综合训练 + 11个知识板块（基础理论6个+咨询实务5个），优先级抽题\n3. **模拟考试** - 两科独立计时评分（心理学综合+咨询实务），含案例题\n4. **巩固练习** - 针对消退型/波动型/遗忘预警/不确定题目的专项练习\n5. **错题本** - 双模式（错题解析+做错题）\n6. **助记助学** - 数字记忆、人名速查、量表维度/分数/条目速查、不确定题目管理\n7. **配置管理** - 题库导入（docx解析）、系统设置（题数、时间、预警阈值等）\n\n### 项目状态\n- 当前版本：V2.3\n- 已从JSON文件迁移到SQLite\n- 已做大量性能优化（缓存、批量I/O）\n- 已修复多个Bug（掌握度计算、巩固练习复盘等）\n\n---\n\n现在我已经完全掌握了这个工程。**请告诉我您想对这个系统做什么改进？** 无论是功能增强、性能优化、UI/UX改进还是Bug修复，我都可以帮您分析并实施。"
+    }
+  ],
+  "message_count": 2,
+  "created_at": "2026-07-16T12:48:38.381Z",
+  "updated_at": "2026-07-16T12:48:38.381Z",
+  "source": "robot"
+}

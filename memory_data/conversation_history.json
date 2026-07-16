@@ -1,0 +1,2071 @@
+{
+  "version": "1.0",
+  "last_updated": "2026-07-17 00:04",
+  "user": {
+    "name": "万里",
+    "nickname": "wanli",
+    "role": "Mini-Agent 项目的开发者/使用者，WordStyle 项目维护者",
+    "projects": [
+      "E:\\AIPG\\Mini-Agent",
+      "E:\\LingMa\\WordStyle"
+    ]
+  },
+  "conversations": [
+    {
+      "session_id": "session-1",
+      "date": "2025-01-15",
+      "summary": "项目搭建与初始讨论",
+      "key_points": [
+        "讨论了 Mini-Agent 页面交互界面的版本演进（V1→V3.1→V4.0）",
+        "构建了完整的前端聊天界面 dashboard/index.html",
+        "构建了 Flask 后端 web_server.py",
+        "讨论了记忆功能和跨会话持久化问题",
+        "发现当前知识图谱为空，没有之前的记忆记录"
+      ]
+    },
+    {
+      "session_id": "session-2",
+      "date": "2025-01-15",
+      "summary": "V4.0 FastAPI 升级",
+      "key_points": [
+        "从 Flask 版本升级到 FastAPI + WebSocket 版本",
+        "构建了 server_fastapi.py 后端",
+        "实现了流式推送、实时展示思考过程",
+        "用户对跨会话记忆持久化有强烈需求",
+        "用户期望AI助手能在不同会话间保持上下文连续性",
+        "用户询问'还记得我们吗'，期望被记住"
+      ]
+    },
+    {
+      "session_id": "session-3",
+      "date": "2025-01-15",
+      "summary": "记忆确认与新目录提及",
+      "key_points": [
+        "用户确认 AI 是否记得之前的对话",
+        "用户提到了新目录 E:\\LingMa\\WordStyle",
+        "讨论了如何实现跨会话记忆持久化（三种方案）",
+        "用户最终要求'记住所有的对话内容'"
+      ]
+    },
+    {
+      "session_id": "session-4",
+      "date": "2025-01-15",
+      "summary": "实现启动时自动加载记忆机制",
+      "key_points": [
+        "创建了 mini_agent/tools/memory_loader.py 记忆加载模块",
+        "支持从 JSON、Markdown、JSONL 三种格式自动加载记忆",
+        "将记忆注入到 system prompt 中，启动时自动可见",
+        "更新了 system_prompt.md 添加了跨会话记忆使用说明",
+        "修改了 cli.py 在启动流程中集成记忆加载（步骤7）",
+        "记忆以格式化文本出现在 system prompt 中，AI自动可读",
+        "支持对话摘要保存（save_conversation_summary）和用户信息更新",
+        "后续新会话启动时会在欢迎界面显示 💾 记忆加载提示"
+      ]
+    },
+    {
+      "session_id": "session-5",
+      "date": "2026-05-07",
+      "summary": "记忆验证与WordStyle深度分析",
+      "key_points": [
+        "验证了自动加载记忆机制正常工作，成功加载4个历史会话",
+        "确认了当前工作目录为 E:\\AIPG\\Mini-Agent（不是 E:\\AIGP）",
+        "确认了记忆文件 conversation_history.json 和 conversation_memory.md 均完整",
+        "确认了 memory_loader.py、cli.py 集成、system_prompt.md 修改均正常生效",
+        "发现 .memory_loaded 标记文件存在，记录上次加载时间 2026-05-07T12:34",
+        "对 E:\\LingMa\\WordStyle 项目进行了全面的代码库审计",
+        "WordStyle 是一个文档转换工具，主文件 app.py (2051行) + doc_converter.py (2060行)",
+        "项目已进行架构重构(V4.0)：模块化为 config.py、utils.py、user_manager.py、comments_manager.py",
+        "有 FastAPI 后端 backend/ 支持 Celery+Postgres+Redis+Docker 生产架构",
+        "根目录有71个Python文件，包含大量 fix_*.py、test_*.py 等临时/测试脚本需要清理",
+        "app.py 中仍残留重复的配置常量和工具函数（已在 config.py 和 utils.py 中提取）",
+        "存在4个 .err.log 空日志文件、5个结果文件、4个临时文件需要清理",
+        "项目有完善的中文文档体系，记录每个版本的变更",
+        "用户要求实现'启动时自动加载'机制已由 session-4 完成"
+      ]
+    },
+    {
+      "session_id": "session-6",
+      "date": "2026-05-07",
+      "summary": "记忆系统升级：自动保存+AI主动记忆工具",
+      "key_points": [
+        "用户询问'如何每次打开都能恢复之前的对话'，发现系统缺少退出自动保存机制",
+        "创建了 save_memory_tool.py：提供 save_conversation_summary 和 update_memory_entities 两个新工具",
+        "AI现在可以在对话中主动调用 save_conversation_summary 保存会话摘要",
+        "AI现在可以调用 update_memory_entities 添加/更新实体信息",
+        "在 cli.py 中添加了 _auto_save_session() 函数：退出时自动提取对话内容并保存",
+        "在 /exit, /quit, exit, quit, KeyboardInterrupt 所有退出路径都添加了自动保存",
+        "更新了 system_prompt.md：明确要求AI在对话结束时保存记忆",
+        "所有新工具已注册到 tools/__init__.py 和 cli.py 的 add_workspace_tools()",
+        "模块导入和自动保存功能均已验证通过"
+      ]
+    },
+    {
+      "session_id": "session-7",
+      "date": "2026-05-15 18:39",
+      "summary": "分析了WordStyle项目temp_用户问题根因并修复",
+      "key_points": [
+        "WordStyle问题的根本原因是：Render后端(backend/app/)缺少/users/by-device端点，而data_manager.py的API模式调用此端点失败，导致app.py降级生成temp_用户",
+        "已确认：Streamlit Cloud Secrets已正确配置USE_SUPABASE=true和BACKEND_URL，config.py正确判定为API模式",
+        "已确认：Render后端路由中没有/api/admin/users/by-device端点（部署的是外层backend/app/版本）",
+        "已修复：在backend/app/api/admin.py中添加了/users/by-device端点（通过设备指纹获取或创建用户）",
+        "已修复：app.py中的降级逻辑改为使用设备指纹MD5生成稳定用户ID并分配免费额度",
+        "已修复：移除了降级时跳过免费额度领取的限制",
+        "需要部署后端更改到Render，验证新端点正常工作"
+      ]
+    },
+    {
+      "session_id": "session-8",
+      "date": "2026-05-15 22:49",
+      "summary": "全面深入分析WordStyle项目并更新记忆系统",
+      "key_points": [
+        "全面分析了WordStyle项目架构: Streamlit前端+FastAPI后端+三种数据模式(local/supabase/api)",
+        "诊断并验证了KeyError: total_paragraphs_used问题已修复(A PI模式第716行已返回total_paragraphs_used字段)",
+        "验证了后端所有API端点正常运行: /health✅ /users/by-device✅ /claim-free✅ /users/{id}✅",
+        "确认数据库中有4个测试用户，所有字段完整",
+        "记录了12个核心实体到知识图谱: 项目、文件、架构、业务流程、已修复问题、遗留问题等",
+        "记录了遗留未解决问题清单: 文件清理bug、local模式字段不一致、文档矛盾、支付模拟等"
+      ]
+    },
+    {
+      "session_id": "session-9",
+      "date": "2026-05-16 12:24",
+      "summary": "WordStyle段落计数Bug分析：total_paragraphs_used在API模式下无法正确累计",
+      "key_points": [
+        "用户7063c43cc2aa转换3个文档（8js1→第一次，8js2+8js3→第二次），管理页面显示\"已用段落8424\"但这是第二次的段落数，不是累计值",
+        "根本原因：两个环节导致total_paragraphs_used丢失——(1) 后端/admin.py:176-184的/users/by-device返回不包含total_paragraphs_used (2) data_manager.py:786的_get_or_create_user_by_device硬编码为0",
+        "完整链路：第一次转换后save_user_data正确保存→st.rerun()页面重渲染→_get_or_create_user_by_device返回total_paragraphs_used=0→第二次转换user_data['total_paragraphs_used']从0开始累加→8424覆盖了数据库中的正确累计值",
+        "剩余493是正确的（10000-1083-8424=493），结论是total_paragraphs_used每次页面刷新后从0重新开始累加"
+      ]
+    },
+    {
+      "session_id": "session-10",
+      "date": "2026-05-19 15:17",
+      "summary": "修复WordStyle样式映射对话框关闭后页面配置消失的bug",
+      "key_points": [
+        "问题：样式映射对话框点击确定关闭后，返回转换页面时其他配置（语气转换、应答句等）不见了",
+        "根因：show_style_mapping_dialog()的\"确定\"按钮没有调用st.rerun()，导致对话框无法自动关闭",
+        "用户需手动关闭对话框，这触发了父fragment(render_conversion_config)的重新运行，导致widget状态丢失",
+        "修复方案：在确定按钮和恢复默认按钮的回调中分别添加st.rerun()",
+        "st.rerun()会触发全局重渲染，使对话框自然关闭，且所有widget从session_state正确恢复",
+        "符合Streamlit @st.dialog的标准用法（官方示例中也是通过st.rerun()关闭对话框）"
+      ]
+    },
+    {
+      "session_id": "session-11",
+      "date": "2026-05-21 09:33",
+      "summary": "分析了WSprj项目评论系统不写入数据库/不显示的根本原因",
+      "key_points": [
+        "发现app.py中定义了与comments_manager.py同名的load_comments/add_comment等函数，覆盖了导入的版本",
+        "app.py的本地评论函数路径./comments_data.json与comments_manager.py的data/comments_data.json不一致",
+        "后端路由设计混乱：/api/comments/comments/submit双重/comments路径",
+        "@st.fragment的刷新机制存在时序问题：set_comment_refresh_needed后未立即触发st.rerun()",
+        "最可能的直接原因：st.rerun()在@st.fragment内未被正确调用，导致评论写入后列表不刷新",
+        "建议修复方案：在add_comment成功返回后立即调用st.rerun()，而非设置标记等待下一次渲染"
+      ]
+    },
+    {
+      "session_id": "session-12",
+      "date": "2026-05-26 09:23",
+      "summary": "❌ ❌ 发生错误: argument should be a str or an os.PathLike object where __fspath__ ...",
+      "key_points": [
+        "用户讨论了: ❌ ❌ 发生错误: argument should be a str or an os.PathLike object where __fspath__ ...",
+        "会话时长: 19分钟，共100条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-13",
+      "date": "2026-05-26 09:26",
+      "summary": "修复了 Mini-Agent 在 Windows 中文系统上因 GBK 编码导致的 \"surrogates not allowed\" 错误",
+      "key_points": [
+        "问题根因: Windows 中文系统 PowerShell 控制台编码为 GBK/GB2312，无法编码 emoji (U+1Fxxx) 等 Unicode 字符",
+        "cli.py 和 agent.py 中大量使用 emoji 表情符号 (📁📄🤖📦🚀📝💾👋✅❌ 等) 进行日志输出",
+        "当 Python print() 输出 emoji 到 GBK 编码的控制台时触发 UnicodeEncodeError",
+        "修复方案: 在 cli.py 文件开头添加 stdout/stderr 编码检测和 UTF-8 强制转换",
+        "使用 io.TextIOWrapper 包装 stdout/stderr，设置 encoding=utf-8, errors=replace",
+        "修复代码位于 import 语句之前，确保在最早阶段就修正编码",
+        "acp/server.py 入口无此问题",
+        "验证: 修复后 emoji 可正常输出到控制台，cli.py 语法检查通过"
+      ]
+    },
+    {
+      "session_id": "session-14",
+      "date": "2026-05-26 09:28",
+      "summary": "重构了 Mini-Agent Dashboard 前后端消息流架构，解决工具调用符号不友好和最终答案位置错乱问题",
+      "key_points": [
+        "用户反馈问题1: 工具调用显示为?? read_file、?? bash 等原始符号，不友好",
+        "用户反馈问题2: 最终答案不在消息列表底部，被中间过程推到上面，用户需回滚查看",
+        "根因分析: 旧版将所有assistant_message混在一起推送，没有区分过程消息和最终答案",
+        "重构server.py: 将消息类型分离为过程消息(thinking/interim_text/tool_calls_batch/tool_start_end/step_end)和最终答案(final_answer)",
+        "重构index.html: 新增步骤面板(step-panel)展示过程消息，可折叠展开",
+        "新增finalAnswerEl: 最终答案始终作为独立消息在消息列表最底部显示",
+        "新增CSS样式: 步骤面板样式、思考toast样式、最终答案强调样式",
+        "done消息后自动清除步骤面板，用户只看到：用户消息 → 最终答案",
+        "消息流对比: 旧版混杂推送→新版分离推送，过程在上方折叠，答案在底部独立显示",
+        "验证：前后端所有新消息类型均正确写入，语法检查通过"
+      ]
+    },
+    {
+      "session_id": "session-15",
+      "date": "2026-05-26 09:49",
+      "summary": "生成了Mini-Agent Robot界面启动批处理文件(标准版/增强版/桌面快捷方式创建)",
+      "key_points": [
+        "生成了3个批处理文件: start-robot.bat(标准版), start-robot-plus.bat(增强版-自动打开浏览器), create-desktop-shortcut.bat(创建桌面快捷方式)",
+        "start-robot.bat: 检查Python环境、虚拟环境、依赖，启动dashboard服务",
+        "start-robot-plus.bat: 基础功能上增加自动打开浏览器 http://127.0.0.1:5002",
+        "create-desktop-shortcut.bat: 交互式选择启动模式，在桌面创建快捷方式",
+        "所有批处理文件设置了chcp 65001确保UTF-8编码正确显示emoji",
+        "批处理文件使用ASCII艺术字符画避免GBK编码问题"
+      ]
+    },
+    {
+      "session_id": "session-16",
+      "date": "2026-05-26 09:52",
+      "summary": "将 Mini-Agent Robot 配置为 Windows 系统服务（NSSM）",
+      "key_points": [
+        "完成 NSSM 下载安装到 C:\\nssm\\nssm.exe",
+        "MiniAgentRobot 服务已通过命令行注册并启动（管理员权限）",
+        "服务配置：pythonw.exe dashboard/server.py，PYTHONIOENCODING=utf-8，开机自启",
+        "服务端口 5002 正常监听中",
+        "创建了两个批处理文件：install-service.bat（重新安装）和 manage-service.bat（管理面板）",
+        "UTF-8 编码问题已通过 PYTHONIOENCODING 环境变量解决",
+        "管理面板支持：启动/停止/重启/删除服务、查看日志、打开浏览器"
+      ]
+    },
+    {
+      "session_id": "session-17",
+      "date": "2026-05-26 10:14",
+      "summary": "实现了 Mini-Agent Robot 界面的历史会话管理功能（持久化、分组、删除、重命名、导出）",
+      "key_points": [
+        "后端 server.py 新增会话持久化管理：save_conversation/load_conversation/list_conversations/delete_conversation_file，存储在 dashboard/conversations/ 目录的 JSON 文件",
+        "WebSocket 协议新增8种消息类型：load_conv/save_conv/delete_conv/rename_conv/export_conv/new_conv/conv_list/conv_loaded/conv_created/conv_renamed/conv_exported",
+        "前端 index.html 重构：侧边栏改为动态会话列表，按日期分组（今天/昨天/本周/更早）",
+        "新增功能：会话搜索过滤、右键菜单（重命名/导出/删除）、顶栏标题点击重命名、会话自动保存",
+        "每次对话完成后自动保存（done 消息触发 saveCurrentConv），切换会话前自动保存当前会话",
+        "会话导出为 JSON 文件下载",
+        "服务端保持正常运行在 http://127.0.0.1:5002，已通过 API 验证"
+      ]
+    },
+    {
+      "session_id": "session-18",
+      "date": "2026-05-26 10:19",
+      "summary": "排查并修复了 DeepSeek API 返回截断 JSON 导致的 LLM 调用崩溃问题",
+      "key_points": [
+        "'Unterminated string' 错误的根本原因是 DeepSeek API 返回的 tool_call.function.arguments JSON 字符串被截断",
+        "在 openai_client.py 的 _parse_response 中添加了 try/except 捕获 json.loads() 的 JSONDecodeError，并能自动修复常见的截断模式（补全引号和花括号）",
+        "将 generate() 方法中的 retry 范围从仅包裹 _make_api_request 扩展为包裹 _make_api_request_and_parse，使得 JSON 解析失败时也能触发重试",
+        "同样的修复也应用到了 anthropic_client.py，保持两个客户端的一致性",
+        "当前使用 DeepSeek (api.deepseek.com, model: deepseek-chat) 作为 LLM 提供商，配置为 OpenAI 协议",
+        "增加了日志记录：截断时既记录 warning 日志，修复成功后记录 success 日志，修复失败也记录 error 日志"
+      ]
+    },
+    {
+      "session_id": "session-19",
+      "date": "2026-05-26 10:24",
+      "summary": "将 Mini-Agent Robot 界面完整信息写入长期记忆",
+      "key_points": [
+        "已将 Robot 界面（Web Dashboard）的完整架构记录到知识图谱",
+        "涵盖后端 server.py（FastAPI+WebSocket）、前端 index.html（深色科技UI+会话管理）",
+        "记录了 7 项功能特性：流式输出、思考可视化、工具追踪、历史会话管理、记忆持久化等",
+        "记录了 3 种启动方式：start-robot.bat、start-robot-plus.bat、Windows 系统服务",
+        "记录了 MiniAgentRobot 服务的完整配置（NSSM 管理、自动启动、日志路径）",
+        "建立了 12 条实体关系，完整描述 Robot 界面的组件依赖和运行体系",
+        "建议未来在涉及 Web 界面、启动部署、服务管理等话题时直接引用这些记忆"
+      ]
+    },
+    {
+      "session_id": "session-20",
+      "date": "2026-05-27 10:20",
+      "summary": "背题系统全面改造：统一提交模式、错题逻辑重构、答题统计系统",
+      "key_points": [
+        "背题系统(study.py)完全重写为统一提交模式，界面与考试系统(exam.py)完全统一",
+        "新增每道题答题统计系统(question_stats.json)，记录每题的答对/答错次数",
+        "data_manager.py新增函数: load_question_stats, save_question_stats, get_question_stats, get_all_question_stats, _update_question_stats, clear_question_stats",
+        "add_correct_record改为以最后一次答题为准——答对时从错题库移除该题",
+        "exam.py和study.py的_finish函数中答对题调用add_correct_record移除错题",
+        "study.py比exam.py多一个「查看答案」功能，做题过程中可随时展开/收起答案",
+        "选项间增加gap:0.5em行距（CSS样式），保证至少单倍行距",
+        "settings.py数据统计页增加答题统计展示(TOP20，按总答题次数降序)",
+        "所有文件语法检查通过，导入验证成功"
+      ]
+    },
+    {
+      "session_id": "session-21",
+      "date": "2026-05-27 13:15",
+      "summary": "exmsys 考试系统重构：导航增加\"综合训练\"和\"模拟考试\"两个独立模块",
+      "key_points": [
+        "导航菜单：'模拟考试'改为'综合训练'（使用pages/exam.py），新增'模拟考试'菜单项（使用pages/mock_exam.py）",
+        "新建 pages/mock_exam.py：两科固定规则模拟考试，心理学综合（250题/120分钟/满分100分）+ 咨询实务（210题/120分钟/满分100分），两科独立计时提交",
+        "data_manager.py 新增 MOCK_EXAM_CONFIG 固定配置和 mock_exam_records 记录函数",
+        "修复 exam.py（综合训练）中的配置键名不一致问题（practice_* -> study_*）",
+        "模拟考试中的不定项选择题已预留支持，当前题库无不定项数据时不会报错"
+      ]
+    },
+    {
+      "session_id": "session-22",
+      "date": "2026-07-02 17:10",
+      "summary": "完成了全国2020年以来轨道交通通信系统、乘客信息系统中标项目信息的整理分析",
+      "key_points": [
+        "已读取分析E:\\工作目录\\通信（含PIS）项目中标（2015-至今）.xlsx文件，共515行数据",
+        "文件包含30个字段，覆盖2015-2023年通信与PIS项目中标信息",
+        "核心数据来源为www.rail-transit.com轨道交通网",
+        "已整理出2020年以来主要通信系统、PIS系统中标厂家及价格数据",
+        "主要中标厂商包括：河北远东通信、通号通信信息集团、南京熊猫信息、南京轨道交通系统工程、中兴通讯等",
+        "通信系统平均中标价：专网通信8000-30000万元/线路，公网通信3000-8000万元/线路",
+        "独立PIS系统平均中标价约1000-4000万元/线路"
+      ]
+    },
+    {
+      "session_id": "session-23",
+      "date": "2026-07-06 16:24",
+      "summary": "还记得，我们做的robot吗？",
+      "key_points": [
+        "用户讨论了: 还记得，我们做的robot吗？",
+        "会话时长: 3分钟，共12条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-24",
+      "date": "2026-07-07 09:51",
+      "summary": "实现了 CLI 与 Robot 共享记忆和所有会话历史",
+      "key_points": [
+        "分析了现有记忆系统：CLI 端保存摘要到 memory_data/conversation_history.json，Robot 端保存完整会话到 dashboard/conversations/，两套系统存储分离",
+        "修改了 cli.py 的 _auto_save_session()：退出时增加 _sync_cli_conversation_to_dashboard() 函数，将会话完整内容同步到 dashboard/conversations/（标记 source: cli）",
+        "修改了 dashboard/server.py 的 save_conversation()：自动标记 source: robot",
+        "修改了 dashboard/server.py 的 run_agent_stream()：完成对话后调用 _sync_robot_memory() 将摘要同步到 memory_data/conversation_history.json（标记 [Robot] 前缀）",
+        "双向共享机制：CLI 重启时加载 memory_data/ 看到 Robot 对话摘要，Robot 启动时列出 dashboard/conversations/ 看到 CLI 完整会话",
+        "验证了两个文件的语法和模块导入全部通过"
+      ]
+    },
+    {
+      "session_id": "robot-session-25",
+      "date": "2026-07-07 02:25",
+      "summary": "[Robot] 熟悉 exmsys 考试系统工程的完整结构和功能模块",
+      "key_points": [
+        "用户要求 robot 全面分析 E:\\LingMa\\exmsys 工程",
+        "robot 给出了57个文件的完整工程结构分析",
+        "涵盖 Streamlit 前端、SQLite 数据库、7个页面模块、3层架构",
+        "来源: Robot Web Dashboard",
+        "会话文件: conv_mqxgoqj0_dxmc.json (2条消息)"
+      ]
+    },
+    {
+      "session_id": "robot-session-27",
+      "date": "2026-07-07 02:25",
+      "summary": "[Robot] 按轨道交通网数据整理2020年以来通信/PIS系统中标信息",
+      "key_points": [
+        "用户要求从 http://www.rail-transit.com/ 整理通信系统和PIS系统中标数据",
+        "用户参考了 E:\\工作目录\\通信（含PIS）项目中标（2015-至今）.xlsx 的列格式",
+        "用户多次要求从网上爬取数据而非从本地文件读取",
+        "用户要求输出单独的文件以便手动追加到 Excel",
+        "来源: Robot Web Dashboard",
+        "会话文件: conv_mr39t0vy_22t9.json (6条消息)"
+      ]
+    },
+    {
+      "session_id": "robot-session-29",
+      "date": "2026-07-07 02:25",
+      "summary": "[Robot] Edge 浏览器登录失败问题排查指南",
+      "key_points": [
+        "用户遇到 'Browser extensions or ad blockers sometimes interfere' 登录错误",
+        "用户使用 Edge 浏览器",
+        "robot 给出了 InPrivate 窗口、禁用扩展、清除 Cookie、关闭跟踪防护等排查方案",
+        "来源: Robot Web Dashboard",
+        "会话文件: conv_mr8ngrsk_9ql1.json (3条消息)"
+      ]
+    },
+    {
+      "session_id": "session-28",
+      "date": "2026-07-07 10:49",
+      "summary": "修复了 Robot Web Dashboard 的中断功能缺失和记忆同步不完整问题",
+      "key_points": [
+        "用户要求解决两个问题：(1) robot和CLI共享记忆不完整 (2) robot缺少中断功能",
+        "问题1 - 已有3个robot会话未同步到持久记忆: conv_mqxgoqj0_dxmc(考试系统)、conv_mr39t0vy_22t9(轨道交通数据)、conv_mr8ngrsk_9ql1(Edge登录)",
+        "修复1: 通过 _fix_robot_memory.py 将3个robot会话摘要补全到 memory_data/conversation_history.json",
+        "修复2: server.py 中新增 cancel_event (asyncio.Event) 机制，消息循环处理 stop 类型消息",
+        "修复3: run_agent_stream 在步骤循环开始处和每个工具执行前检查 cancel_event 状态",
+        "修复4: index.html 新增 ■ 停止按钮 (btn-stop CSS + 按钮元素)，处理中显示，完成后隐藏",
+        "修复5: index.html 新增 stopAgent() 函数，发送 'stop' 消息给后端并恢复输入状态",
+        "前端: 发送消息时显示停止按钮，done/error 时隐藏；中断后添加 '⏹️ 已中断' 消息",
+        "后端: 中断时调用 agent._cleanup_incomplete_messages() 清理不完整消息，然后推送 done",
+        "所有修改通过语法验证，server.py 编译通过"
+      ]
+    },
+    {
+      "session_id": "session-29",
+      "date": "2026-07-11 13:35",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共9条消息，20步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-30",
+      "date": "2026-07-11 13:37",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共24条消息，9步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-31",
+      "date": "2026-07-11 13:53",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共86条消息，37步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-32",
+      "date": "2026-07-11 14:09",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共142条消息，28步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-33",
+      "date": "2026-07-11 14:13",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共54条消息，1步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-34",
+      "date": "2026-07-15 15:47",
+      "summary": "[Robot] 关于文档格式转换这个项目，你是已经了解了，我们在CLI界面沟通过的。目录：E:\\LingMa\\WordStyle",
+      "key_points": [
+        "用户讨论了: 关于文档格式转换这个项目，你是已经了解了，我们在CLI界面沟通过的。目录：E:\\LingMa\\WordStyle",
+        "共3条消息，1步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-35",
+      "date": "2026-07-15 16:02",
+      "summary": "[Robot] 关于文档格式转换这个项目，你是已经了解了，我们在CLI界面沟通过的。目录：E:\\LingMa\\WordStyle",
+      "key_points": [
+        "用户讨论了: 关于文档格式转换这个项目，你是已经了解了，我们在CLI界面沟通过的。目录：E:\\LingMa\\WordStyle",
+        "共6条消息，51步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-36",
+      "date": "2026-07-15 16:30",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共6条消息，22步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-37",
+      "date": "2026-07-16 08:28",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共52条消息，22步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-38",
+      "date": "2026-07-16 09:11",
+      "summary": "桌面版列表段落改进：列表段落配置的所有控件在同一行上；另外增加样式下拉列表；选择“使用样式”时，下拉列表可用，从下拉列表中选择样式。同时也增加设置为默认的...",
+      "key_points": [
+        "用户讨论了: 桌面版列表段落改进：列表段落配置的所有控件在同一行上；另外增加样式下拉列表；选择“使用样式”时，下拉列表可用，从下拉列表中选择样式。同时也增加设置为默认的...",
+        "会话时长: 59分钟，共148条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-39",
+      "date": "2026-07-16 20:49",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共29条消息，3步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-40",
+      "date": "2026-07-16 20:50",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共57条消息，14步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-41",
+      "date": "2026-07-16 20:56",
+      "summary": "你刚才崩溃了。我们做到哪了？",
+      "key_points": [
+        "用户讨论了: 你刚才崩溃了。我们做到哪了？",
+        "会话时长: 704分钟，共213条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-42",
+      "date": "2026-07-16 21:22",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共36条消息，1步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-43",
+      "date": "2026-07-16 21:22",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共38条消息，1步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-44",
+      "date": "2026-07-16 22:52",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共85条消息，23步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-45",
+      "date": "2026-07-16 22:56",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共51条消息，1步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-46",
+      "date": "2026-07-16 23:20",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共131条消息，40步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-47",
+      "date": "2026-07-16 23:33",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共44条消息，25步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-48",
+      "date": "2026-07-16 23:42",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共50条消息，3步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-49",
+      "date": "2026-07-16 23:43",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共63条消息，6步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-50",
+      "date": "2026-07-16 23:43",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共71条消息，4步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-51",
+      "date": "2026-07-16 23:49",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共90条消息，9步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-52",
+      "date": "2026-07-16 23:50",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共32条消息，14步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-53",
+      "date": "2026-07-16 23:54",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共118条消息，41步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-54",
+      "date": "2026-07-16 23:56",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共126条消息，4步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-55",
+      "date": "2026-07-16 23:58",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共215条消息，43步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-56",
+      "date": "2026-07-17 00:04",
+      "summary": "[Robot] web版提示语无法上传图片；控件没有对齐。",
+      "key_points": [
+        "用户讨论了: web版提示语无法上传图片；控件没有对齐。",
+        "共249条消息，17步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "name": "Mini-Agent 页面交互界面",
+      "type": "project",
+      "observations": [
+        "Mini-Agent 的网页交互界面项目，用于提供图形化的 AI 聊天界面",
+        "经历了多个版本的迭代：V1 简单演示页面、V3.1 Flask+WebSocket 完整UI、V4.0 FastAPI+WebSocket 流式对话"
+      ]
+    },
+    {
+      "name": "dashboard/index.html",
+      "type": "file",
+      "observations": [
+        "包含连接状态指示、Toast通知、欢迎页面提示语",
+        "Mini-Agent 的主交互界面HTML文件",
+        "前端通过 WebSocket 通信，使用 JSON 格式消息",
+        "单页 Web 应用，约 1268 行 HTML/CSS/JavaScript",
+        "侧边栏改为动态渲染的历史会话列表，按日期分组（今天/昨天/本周/更早）",
+        "支持 WebSocket 实时通信，显示消息气泡、工具调用卡片、思考过程",
+        "侧边栏：历史会话列表（按日期分组）、搜索过滤、右键菜单（重命名/导出/删除）",
+        "Mini-Agent Web Dashboard 前端页面",
+        "新增搜索框 filterConversations() 实时过滤会话",
+        "新增JS: ensureStepPanel, completeCurrentStep, showThinking(轻量版)",
+        "顶部栏：会话标题编辑、新建对话按钮",
+        "消息渲染区：用户消息、助手回复、思考过程展开/折叠、工具调用折叠面板",
+        "右键/三点菜单支持重命名/导出/删除会话",
+        "会话自动保存触发器：发送消息后、收到回复后、切换会话时、离开页面时、定时自动保存",
+        "支持 Markdown 格式渲染（代码块、加粗、行内代码）",
+        "新增CSS: step-panel, step-progress, thinking-toast, final-answer",
+        "对话完成后自动保存到后端",
+        "现代聊天界面风格，包含顶栏、消息列表、欢迎页、输入区",
+        "输入区：文本输入框、发送按钮、清空对话按钮",
+        "done后自动清除步骤面板和重置状态",
+        "欢迎页面：显示已就绪的工具列表和功能特色",
+        "顶栏标题点击可重命名当前会话",
+        "新增JS: showStepProgress, updateStepToolStatus, ensureFinalAnswer, updateFinalAnswer",
+        "深色科技感主题设计，类似 Claude 聊天界面",
+        "JavaScript 前端代码约 720 行",
+        "位于 workdir/dashboard/index.html",
+        "2026-05-26 重写: 新增步骤面板UI和最终答案分离逻辑",
+        "紫色主题色系(#6366f1)，响应式设计"
+      ]
+    },
+    {
+      "name": "workdir/web_server.py",
+      "type": "file",
+      "observations": [
+        "Mini-Agent Dashboard V3.1 后端服务器",
+        "基于 Flask 框架开发，使用 simple_websocket 实现 WebSocket",
+        "消息队列架构：网页输入→队列存储→Claude处理→WebSocket推送",
+        "提供 REST API：/api/send, /api/result, /api/execute, /api/pending",
+        "运行在 http://127.0.0.1:5000"
+      ]
+    },
+    {
+      "name": "workdir/server_fastapi.py",
+      "type": "file",
+      "observations": [
+        "Mini-Agent AI Chat V4.0 后端服务器",
+        "基于 FastAPI + Uvicorn 开发",
+        "真正的 AI 对话界面：FastAPI + WebSocket 流式推送",
+        "集成 Mini-Agent 核心，初始化 Agent 和所有工具",
+        "实时推送每一步的思考、工具调用和执行结果",
+        "支持异步工具执行和 llm.generate 调用",
+        "运行在 http://127.0.0.1:5000"
+      ]
+    },
+    {
+      "name": "workdir/demo_page.html",
+      "type": "file",
+      "observations": [
+        "Mini-Agent 网页交互演示页面（早期版本V1）",
+        "紫色渐变主题，卡片式布局",
+        "包含计数器交互、表单填写、提交/重置功能"
+      ]
+    },
+    {
+      "name": "Flask 版本 (V3.1)",
+      "type": "version",
+      "observations": [
+        "基于 Flask 框架，使用消息队列架构",
+        "使用 simple_websocket 实现 WebSocket",
+        "支持 REST API 和 WebSocket 混合架构"
+      ]
+    },
+    {
+      "name": "FastAPI 版本 (V4.0)",
+      "type": "version",
+      "observations": [
+        "基于 FastAPI + Uvicorn 框架",
+        "直接集成 Mini-Agent 核心",
+        "WebSocket 流式推送，实时展示思考、工具调用、结果",
+        "更先进的架构设计"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle",
+      "type": "directory",
+      "observations": [
+        "用户提到的另一个项目目录",
+        "文档/样式转换项目，核心功能为Word文档转换（风格映射、情绪转换、自动答题句插入）",
+        "主文件: app.py (2051行 Streamlit应用) + doc_converter.py (2060行 转换核心)",
+        "已模块化为: config.py(150行), utils.py(112行), user_manager.py(294行), comments_manager.py(140行)",
+        "架构重构 V4.0 完成，app.py 从2000+行缩减至约1500行核心逻辑",
+        "根目录有71个Python文件，大量临时/测试/fix脚本需清理",
+        "app.py 中仍有重复的配置常量和工具函数（冗余代码）",
+        "有 FastAPI 生产后端 (backend/): Celery+Postgres+Redis+Docker 架构",
+        "完善的中文文档体系记录每个版本变更"
+      ]
+    },
+    {
+      "name": "mini_agent/tools/memory_loader.py",
+      "type": "file",
+      "observations": [
+        "跨会话记忆自动加载模块",
+        "支持 JSON / Markdown / JSONL 三种记忆格式",
+        "在 cli.py 启动流程步骤7中自动调用",
+        "将记忆格式化为文本注入到 system_prompt 中",
+        "提供 save_conversation_summary() 和 update_user_info() 保存接口"
+      ]
+    },
+    {
+      "name": "跨会话记忆持久化机制",
+      "type": "system",
+      "observations": [
+        "三層存储体系：JSON结构化 + Markdown可读 + 知识图谱关系",
+        "启动时自动加载，通过 system_prompt 注入到AI上下文中",
+        "支持会话摘要保存和用户信息更新",
+        ".memory_loaded 标记文件记录最后加载时间",
+        "已验证：成功加载5个历史会话",
+        "升级V2：新增 save_conversation_summary 和 update_memory_entities 工具",
+        "升级V2：退出时自动保存会话摘要（auto-save on exit）",
+        "升级V2：AI可在对话中主动调用工具保存记忆"
+      ]
+    },
+    {
+      "name": "mini_agent/tools/save_memory_tool.py",
+      "type": "file",
+      "observations": [
+        "记忆持久化工具模块，包含两个工具类",
+        "SaveConversationSummaryTool: AI可调用的会话摘要保存工具",
+        "UpdateMemoryEntityTool: AI可调用的实体信息更新工具",
+        "同时支持更新 Markdown 格式的记忆文件",
+        "注册在 cli.py 的 add_workspace_tools() 中"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WSprj",
+      "type": "directory",
+      "observations": [
+        "WordStyle 文档转换项目的第二个副本（迁至 WSprj 目录）",
+        "核心文件: app.py, doc_converter.py, config.py, utils.py",
+        "包含 4MB 测试文档 test/8js3.docx（1915段落、308表格、20张图片）",
+        "存在严重性能问题：4MB文档转换耗时超过120秒"
+      ]
+    },
+    {
+      "name": "WSprj 性能瓶颈分析",
+      "type": "document",
+      "observations": [
+        "para.style.name 访问导致9秒延迟（应用内联缓存或XML直接读取可优化至0.05秒）",
+        "template_doc.styles[] 未缓存重复调用导致大量额外开销",
+        "copy_table_with_images 中 per-cell 的图片检测和段落遍历三重循环效率低",
+        "full_convert 使用 add_paragraph() 替代 deepcopy+append 导致不必要的XML重索引",
+        "save_with_retry 的重试机制在文件被占用时会产生递增的时间开销"
+      ]
+    },
+    {
+      "name": "WordStyle (标书抄写神器)",
+      "type": "project",
+      "observations": [
+        "文档格式转换工具，核心功能：Word文档风格映射转换、语气转换（祈使→陈述）、自动答题句插入",
+        "基于 Streamlit 的 Web 应用 (app.py 1767行)，后端基于 FastAPI + SQLAlchemy",
+        "部署在 Streamlit Cloud (https://wordstyle.streamlit.app/)，后端部署在 Render",
+        "支持三种数据源模式：local（本地JSON/SQLite）、supabase（PostgreSQL）、api（通过后端API）",
+        "用户识别基于设备指纹（MD5哈希），无需登录注册",
+        "免费模式：每日10000段落免费额度，付费套餐从¥1到¥100",
+        "项目根目录: E:\\LingMa\\WordStyle"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\app.py",
+      "type": "file",
+      "observations": [
+        "Streamlit 主应用入口，1767行代码",
+        "包含用户初始化、文件上传、转换配置、进度条、文件下载等完整UI",
+        "设备指纹认证流程：获取User-Agent → MD5哈希 → 调用后端创建/获取用户",
+        "用户初始化有三种路径：正常API模式、降级重新初始化、完全降级临时ID",
+        "转换完成后扣除段落额度、更新用户统计、保存到后端",
+        "文件清理机制：检查 conversion_results/ 目录删除7天前文件（但实际文件保存在当前目录，存在bug）",
+        "存在重复st.toast问题（两处claim_free_paragraphs调用）"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\config.py",
+      "type": "file",
+      "observations": [
+        "集中配置管理，224行",
+        "支持三种数据源模式检测：local/supabase/api",
+        "从 Streamlit Secrets 或环境变量读取配置",
+        "计费规则：¥0.001/段落",
+        "免费额度：FREE_PARAGRAPHS_DAILY = 10000",
+        "答题句配置：DEFAULT_ANSWER_TEXT等",
+        "兼容性修复：读取BACKEND_URL时先从顶层读取，再回退到[backend]嵌套section"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\data_manager.py",
+      "type": "file",
+      "observations": [
+        "统一数据访问层，支持local/Supabase/API三种模式",
+        "auto-detect环境自动选择数据源模式",
+        "API模式：通过 requests 调用 Render 后端",
+        "Supabase模式：直接通过 SQLAlchemy 连接 PostgreSQL",
+        "local模式：JSON文件持久化 + SQLite任务管理",
+        "API模式下_get_or_create_user_by_device返回字段包含total_paragraphs_used（已修复）"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\doc_converter.py",
+      "type": "file",
+      "observations": [
+        "核心文档转换引擎，约2060行/89KB",
+        "风格映射：源文档 → 模板文档 的风格复制",
+        "语气转换：祈使句→陈述句（如'必须'→'将'、'应'→'需'）",
+        "答题句自动插入：在指定位置插入预设答案",
+        "表格和图片处理：copy_table_with_images 函数"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\backend\\app\\api\\admin.py",
+      "type": "file",
+      "observations": [
+        "管理员API路由，包含用户管理核心端点",
+        "POST /users/by-device：通过设备指纹获取或创建用户，分配10000免费段落",
+        "POST /users/{id}/claim-free：每日领取免费段落（含日期检查）",
+        "POST /users/{id}：创建或更新用户数据",
+        "GET /users：获取用户列表",
+        "已修复from config import FREE_PARAGRAPHS_DAILY导入问题"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\backend\\app\\models.py",
+      "type": "file",
+      "observations": [
+        "SQLAlchemy ORM 模型定义",
+        "包含 User（用户）、ConversionTask（转换任务）、SystemConfig（系统配置）",
+        "Comment（评论）、Feedback（反馈）、StyleMapping（风格映射）",
+        "User模型字段：id, device_fingerprint, balance, paragraphs_remaining",
+        "total_paragraphs_used, total_converted, is_active, created_at, last_login",
+        "last_claim_date字段已存在（用于每日免费额度领取检查）"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\backend\\app\\api\\users.py",
+      "type": "file",
+      "observations": [
+        "用户API路由，包含个人资料和余额查询端点",
+        "GET /users/{user_id}/profile 获取用户资料",
+        "GET /users/{user_id}/balance 获取用户余额和段落数",
+        "GET /users/{user_id}/history 获取转换历史"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\backend\\app\\main.py",
+      "type": "file",
+      "observations": [
+        "FastAPI 应用入口",
+        "启动时自动执行 Alembic 数据库迁移",
+        "CORS 中间件配置",
+        "8个路由组：auth, wechat, users, conversions, admin, feedback, monitoring, payments"
+      ]
+    },
+    {
+      "name": "WordStyle bug修复历史",
+      "type": "documentation",
+      "observations": [
+        "BUGFIX_temp_userid_20260515.md: temp_用户ID问题修复文档",
+        "PROJECT_REVIEW_temp_userid_fix.md: 问题复盘文档",
+        "CODE_PRINCIPLES_REVIEW.md: 代码原则审查文档",
+        "DEPLOY_GUIDE_temp_userid_fix.md: 部署指南",
+        "问题根因链: Secrets.toml嵌套结构→config.py读取不到→DATA_SOURCE=local→Cloud文件系统异常→fallback temp_ID+0额度",
+        "第二次temp_问题: /users/by-device端点缺失(backend/backend/内层才有)",
+        "ImportError问题: from config import FREE_PARAGRAPHS_DAILY 在backend目录找不到config.py",
+        "数据库字段缺失: device_fingerprint和last_claim_date列需要通过Alembic迁移添加"
+      ]
+    },
+    {
+      "name": "WordStyle 已知未解决问题",
+      "type": "documentation",
+      "observations": [
+        "文件清理bug: 清理逻辑搜素conversion_results/目录但实际文件保存在当前工作目录",
+        "临时文件不清理: temp_source_*, temp_template_* 文件在转换后从不删除",
+        "local模式字段不一致: data_manager.py第98行用'paragraphs_used'而非'total_paragraphs_used'",
+        "文档版本矛盾: .env.example(1.0.0) vs .env.production(3.0.0) vs config.py默认(1.0.0)",
+        "API文档与实际不符: 文档描述PostgreSQL+Redis+Celery架构但实际仅用SQLite",
+        "支付接口为模拟: 返回MOCK_QR_CODE，无真实支付SDK集成",
+        "无自动化测试: backend/tests/目录为空",
+        "无CI/CD: .github/workflows/不存在",
+        "backend/backend/嵌套目录存在重复代码"
+      ]
+    },
+    {
+      "name": "WordStyle 用户数据",
+      "type": "data",
+      "observations": [
+        "用户识别基于设备指纹（浏览器User-Agent的MD5哈希）",
+        "设备指纹生成: generate_device_fingerprint() 在 data_manager.py 中",
+        "用户ID生成: MD5('wordstyle_device_' + device_fingerprint)[:12]",
+        "免费额度: 每日10000段落，通过claim-free接口重置",
+        "付费套餐: ¥1(2000段)、¥5(12000段)、¥10(30000段)、¥30(100000段)、¥100(500000段)",
+        "数据库当前有4个测试用户，所有用户paragraphs_remaining=10000, balance=0"
+      ]
+    },
+    {
+      "name": "WSprj vs WordStyle 代码一致性对比分析",
+      "type": "document",
+      "observations": [
+        "对比日期: 2026-05-16",
+        "9个核心根目录 .py 文件中有8个完全一致（MD5哈希相同），只有 config.py 不一致",
+        "WSprj 的 config.py 是旧版本，缺少兼容嵌套 secrets 区块的 fallback 逻辑",
+        "WordStyle 的 config.py 有增强版 _load_config_from_secrets()，支持读取 [backend] 和 [supabase] 嵌套区块",
+        "WordStyle 的 config.py 新增了配置诊断打印，方便生产环境排查"
+      ]
+    },
+    {
+      "name": "WSprj vs WordStyle backend 对比",
+      "type": "document",
+      "observations": [
+        "11个核心后端文件中，7个完全一致，4个有差异：main.py、models.py、schemas.py、monitoring.py",
+        "main.py差异：WordStyle 版本增加了 Alembic 自动迁移 stamp + migrate 流程，导入更多路由（auth, conversions, wechat_auth）",
+        "models.py差异：WordStyle 版本 User 模型新增 device_fingerprint 字段",
+        "schemas.py差异：WordStyle 版本新增大量 Schema 类（UserRegister, UserLogin, TokenResponse, WechatLogin, Conversion, Order 等）",
+        "monitoring.py差异：WordStyle 版本新增订单统计指标（daily_orders, daily_revenue, total_orders, total_revenue）",
+        "WordStyle 独有14个文件：auth.py, conversions.py, payments.py, wechat_auth.py 等API路由 + migration脚本 + 测试脚本",
+        "WSprj 缺少 WordStyle 的2个关键迁移脚本：fix_users_id_type 和 add_device_fingerprint_to_users",
+        "WordStyle 额外有完整的支付和微信认证功能（虽然后端 payments.py 返回模拟数据）"
+      ]
+    },
+    {
+      "name": "三个部署服务配置对比",
+      "type": "document",
+      "observations": [
+        "后端API wstest-backend.onrender.com: 标准 FastAPI 配置，数据库直接连接 Supabase PostgreSQL",
+        "用户页面 wsprj.onrender.com: Streamlit 应用，环境变量正确设置了 USE_SUPABASE=true 和 BACKEND_URL",
+        "管理页面 wsprj-admin.onrender.com: Streamlit 应用，环境变量正确设置了 USE_SUPABASE=true 和 BACKEND_URL",
+        "问题：wsprj-admin 显示 local 模式，因为 config.py 的 WSprj 版本不支持从嵌套 secrets 区块读取"
+      ]
+    },
+    {
+      "name": "WordStyle 项目发布文件清单",
+      "type": "document",
+      "observations": [
+        "核心9个根文件: app.py, config.py, data_manager.py, doc_converter.py, user_manager.py, admin_web.py, utils.py, task_manager.py, comments_manager.py",
+        "backend 11个核心文件: main.py, models.py, schemas.py, api/admin.py, api/users.py, api/feedback.py, api/monitoring.py, core/config.py, core/database.py, core/auth.py, core/security.py",
+        "WordStyle 额外14个backend文件: auth.py, conversions.py, payments.py, test_payment.py, wechat_auth.py, check_db_status.py, complete_migration.py, rollback_migration.py, run_migration.py, test_api.py, test_new_user_flow.py, test_user_insert.py, 2个迁移脚本",
+        "部署平台: Streamlit Cloud（前端）+ Render（后端API）"
+      ]
+    },
+    {
+      "name": "WSprj 样式映射对话框Bug修复状态",
+      "type": "bugfix",
+      "observations": [
+        "样式映射对话框关闭后配置消失的Bug已在WSprj版本修复",
+        "修复方式：在'确定'按钮和'恢复默认'按钮后添加st.rerun()调用",
+        "WSprj/app.py的st.rerun()位于2085行(确定)和2099行(恢复默认)",
+        "WSprj版本UTF-8编码完好，无畸变字符"
+      ]
+    },
+    {
+      "name": "WordStyle 残留编码问题",
+      "type": "bugfix",
+      "observations": [
+        "WordStyle/app.py的UTF-8编码在上次自动修复后仍有部分畸变字符",
+        "具体表现为：关闀→应为关闭、丢夀→应为丢失、数捀→应为数据等",
+        "核心逻辑(st.rerun()调用)正确，仅注释和提示文字有畸变",
+        "用户要求：只更新记忆，不自动修改代码"
+      ]
+    },
+    {
+      "name": "WSprj 重构分析: 遗留问题清单",
+      "type": "analysis",
+      "observations": [
+        "经全面分析发现WSprj已完成了良好的模块化重构（state.py, file_manager.py, components/目录）",
+        "仍存在5个需要关注的问题",
+        "问题1: data_manager.py三种数据模式(Stringly typed if/elif)紧耦合，建议策略模式解耦",
+        "问题2: app.py仍1311行，建议继续按功能域拆分为组件",
+        "问题3: doc_converter.py 2215行61方法，建议按功能域拆分为多个模块",
+        "问题4: user_manager.py与data_manager.py有9个重叠函数",
+        "问题5: style_mapping.py的'确定'和'恢复默认'按钮缺少st.rerun()（与之前WordStyle修复的bug相同）"
+      ]
+    },
+    {
+      "name": "WSprj style_mapping.py st.rerun()缺失",
+      "type": "bug",
+      "observations": [
+        "文件: components/dialogs/style_mapping.py",
+        "行119注释写'[OK] 不再使用st.rerun()，让对话框自然关闭'，但实际没有st.rerun()",
+        "行132注释写'[OK] 不再使用st.rerun()'，同样没有st.rerun()调用",
+        "与之前WordStyle版本修复的bug完全一致：对话框关闭后父fragment重渲染导致widget状态丢失",
+        "用户要求：只更新记忆，不自动修改代码"
+      ]
+    },
+    {
+      "name": "WSprj 代码审计最终报告",
+      "type": "report",
+      "observations": [
+        "审计日期: 2026-05-19",
+        "审计范围: 11个核心模块 (348KB / 约9,000行)",
+        "审计结论: 项目代码质量良好，无严重Bug，不存在循环依赖、文件泄露等问题",
+        "核心缺陷: 遗留3个中低优先级问题需关注"
+      ]
+    },
+    {
+      "name": "WSprj 已知问题清单",
+      "type": "bug",
+      "observations": [
+        "P1: data_manager.py 中 get_or_create_user_by_device 的 local 模式(L1079) 硬编码 total_paragraphs_used=0，在local模式下每次页面刷新段落计数被重置",
+        "P2: data_manager.py 中 DATA_SOURCE 分支模式(9个函数)使用条件分支而不是多态，代码重复，重构风险高",
+        "P2: user_manager.py 模块完全被 data_manager.py 包裹（通过别名导入），且 app.py 从不直接调用 user_manager，模块职责模糊",
+        "P3: 4个文件中有7处裸 except 语句（无异常类型指定），但所有场合都是安全的fallback逻辑",
+        "P3: config.py 和 comments_manager.py 中大量残留 print() 调试语句(30+处)",
+        "P3: user_manager.py 的 load_user_data_cached 使用 st.cache_data 但实际从未被 app.py 直接调用",
+        "注意: 之前怀疑的'style_mapping 恢复默认按钮无 st.rerun()'已核实实际存在（L132），代码已修复",
+        "注意: 之前怀疑的'文件清理路径不一致'已核实正确（FileManager 和 app.py 均使用 conversion_results/ 目录）",
+        "注意: 之前怀疑的'convert_styles 中 template_doc.styles 未缓存'经核实仅4次引用，分布在不同函数，无性能问题",
+        "注意: 之前怀疑的'data_manager 中 unclosed file'已核实所有 open() 均使用 with 模式",
+        "注意: 之前怀疑的'data_manager -> app 循环引用'已核实实际导入的是后端 app.models 模块"
+      ]
+    },
+    {
+      "name": "dashboard/server.py",
+      "type": "file",
+      "observations": [
+        "通过 `%PYTHON% dashboard/server.py` 启动，不支持 CLI 参数",
+        "Mini-Agent Web Dashboard Server (FastAPI + WebSocket)",
+        "WebSocket 支持 conv_id 参数进行会话关联",
+        "支持完整的 WebSocket 消息类型：thinking/interim_text/tool_calls_batch/tool_start/tool_end/step_end/final_answer/done",
+        "旧消息类型移除: assistant_message, tool_call, tool_result",
+        "新消息类型: final_answer, interim_text, tool_calls_batch, tool_start, tool_end, step_end",
+        "支持 load_conv/save_conv/delete_conv/rename_conv/export_conv/new_conv 消息类型",
+        "基于 run_agent_stream 实现流式对话",
+        "run_agent_stream() 函数实现流式推送：思考过程→中间文本→工具调用→工具执行→最终答案→完成通知",
+        "第77行有Bug: load_mcp_tools_async(config.tools) 传入了ToolsConfig对象而非字符串路径",
+        "步骤面板在输入框上方展示工具执行过程",
+        "FastAPI + WebSocket 后端",
+        "已新增会话持久化管理函数：save_conversation, load_conversation, list_conversations, delete_conversation_file, generate_conv_id",
+        "自动加载 Agent、工具链、跨会话记忆和系统提示词",
+        "连接断开时自动保存当前会话",
+        "应改为 load_mcp_tools_async(config.tools.mcp_config_path) 或 str(config.tools.mcp_config_path)",
+        "后端服务器文件，基于 FastAPI + WebSocket 实现",
+        "2026-05-26 重写: 分离过程消息和最终答案推送逻辑",
+        "会话管理器 (SessionManager) 管理多个 WebSocket 连接的 Agent 实例",
+        "WebSocket API 支持：message（对话）、load_conv（加载历史）、save_conv（保存）、delete_conv（删除）、rename_conv（重命名）、new_conv（新建）、export_conv（导出）、clear（清空）、ping（保活）",
+        "历史会话持久化：每次对话完成后自动保存到 dashboard/conversations/*.json"
+      ]
+    },
+    {
+      "name": "cli.py GBK编码emoji修复",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-26 修复: 在 cli.py 开头添加 UTF-8 编码强制转换",
+        "根因: Windows中文系统 Console编码=GBK, 无法输出emoji到stdout",
+        "表现: ❌ Error: 'utf-8' codec can't encode characters... surrogates not allowed",
+        "涉及文件: cli.py (13个emoji行), agent.py (7个emoji行), memory_loader.py (16个emoji行)",
+        "修复位置: mini_agent/cli.py 第13-23行",
+        "修复方式: io.TextIOWrapper 包装 stdout/stderr, encoding=utf-8, errors=replace"
+      ]
+    },
+    {
+      "name": "Windows中文系统编码问题",
+      "type": "config",
+      "observations": [
+        "PowerShell Console默认编码为GBK/GB2312 (zh-CN语言环境)",
+        "Python的sys.stdout.encoding = 'gbk', sys.stderr.encoding = 'gbk'",
+        "GBK无法编码U+FFFF以上的Unicode字符(emoji)",
+        "修复方案也可通过设置PYTHONIOENCODING=utf-8环境变量解决",
+        "其他备选方案: chcp 65001 改变控制台代码页为UTF-8"
+      ]
+    },
+    {
+      "name": "dashboard 消息流重构",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-26 重构: 前后端消息流架构全面改进",
+        "问题1: ?? 工具符号不友好 - 改为可折叠步骤卡片",
+        "问题2: 最终答案不在底部 - 分离过程消息和最终答案",
+        "server.py: 新增6种消息类型(final_answer/interim_text/tool_calls_batch/tool_start/tool_end/step_end)",
+        "index.html: 新增步骤面板(step-panel)、最终答案独立消息(finalAnswerEl)",
+        "过程消息显示在input区域上方的步骤面板中",
+        "最终答案始终在消息列表最底部以强调样式展示",
+        "完成后自动清除步骤面板，只保留用户消息→最终答案"
+      ]
+    },
+    {
+      "name": "dashboard/conversations/",
+      "type": "directory",
+      "observations": [
+        "每个会话一个 JSON 文件，文件名格式为 MD5 哈希",
+        "会话文件包含：title（标题）、messages（消息列表）、message_count（数量）、created_at/updated_at（时间戳）",
+        "当前会话存储目录为空或有少量会话文件",
+        "每个会话存储为独立的 JSON 文件",
+        "存储历史会话 JSON 文件的目录",
+        "历史会话持久化存储目录"
+      ]
+    },
+    {
+      "name": "DeepSeek API JSON截断问题",
+      "type": "bug",
+      "observations": [
+        "DeepSeek API (api.deepseek.com) 有时会返回截断的 tool_call JSON 字符串",
+        "错误表现为: 'Unterminated string starting at: line 1 column 68 (char 67)'",
+        "根本原因是 LLM 返回的 function.arguments JSON 在字符串中间被截断",
+        "修复方式一: 在 _parse_response 中捕获 JSONDecodeError 并尝试补全引号和花括号",
+        "修复方式二: 将 retry 范围从仅包裹网络请求改为包裹 网络请求+JSON解析 整体"
+      ]
+    },
+    {
+      "name": "openai_client.py",
+      "type": "file",
+      "observations": [
+        "位于 E:\\AIPG\\Mini-Agent\\mini_agent\\llm\\openai_client.py",
+        "新增 _make_api_request_and_parse 方法合并API请求和解析到一个可重试单元",
+        "_parse_response 中 json.loads() 增加了 try/except 保护",
+        "JSON截断修复逻辑：自动补全缺失的引号和括号"
+      ]
+    },
+    {
+      "name": "anthropic_client.py",
+      "type": "file",
+      "observations": [
+        "位于 E:\\AIPG\\Mini-Agent\\mini_agent\\llm\\anthropic_client.py",
+        "同样新增 _make_api_request_and_parse 方法保持一致性"
+      ]
+    },
+    {
+      "name": "Mini-Agent Robot 界面 (Web Dashboard)",
+      "type": "project",
+      "observations": [
+        "Mini-Agent 的 Web 图形化交互界面，用于替代命令行使用方式",
+        "基于 FastAPI + WebSocket 架构，提供实时流式对话体验",
+        "核心文件：dashboard/server.py（后端）和 dashboard/index.html（前端）",
+        "启动方式：python dashboard/server.py，绑定 http://127.0.0.1:5002",
+        "已注册为 Windows 系统服务（MiniAgentRobot），支持开机自启",
+        "提供便捷启动批处理文件：start-robot.bat 和 start-robot-plus.bat"
+      ]
+    },
+    {
+      "name": "Robot 界面功能特性",
+      "type": "feature",
+      "observations": [
+        "实时流式输出：LLM 思考过程、工具调用、最终回答均实时推送",
+        "思考过程可视化：思考内容在可展开的面板中显示",
+        "工具调用追踪：显示调用了哪些工具、执行状态（成功/失败）、参数信息",
+        "历史会话管理：按日期分组、搜索过滤、重命名、导出、删除",
+        "跨会话记忆：agent 的记忆系统在 Web 界面中同样生效",
+        "深色科技感 UI：适合长时间使用的视觉设计",
+        "支持 MCP 工具链：Bash、文件操作、技能工具等"
+      ]
+    },
+    {
+      "name": "start-robot.bat",
+      "type": "file",
+      "observations": [
+        "标准启动批处理文件，位于 E:\\AIPG\\Mini-Agent\\start-robot.bat",
+        "自动检测 Python 环境和虚拟环境",
+        "自动检查并安装 fastapi/uvicorn 依赖",
+        "ASCII 艺术启动画面",
+        "启动前显示服务地址和快捷键提示",
+        "服务退出后暂停等待用户操作"
+      ]
+    },
+    {
+      "name": "start-robot-plus.bat",
+      "type": "file",
+      "observations": [
+        "增强版启动批处理文件，相比标准版增加自动打开浏览器功能",
+        "启动后自动在默认浏览器中打开 http://127.0.0.1:5002"
+      ]
+    },
+    {
+      "name": "MiniAgentRobot (Windows Service)",
+      "type": "service",
+      "observations": [
+        "通过 NSSM 注册的 Windows 系统服务",
+        "名称：MiniAgentRobot",
+        "启动类型：自动（Automatic），系统重启后自动启动",
+        "状态：运行中（Running）",
+        "可执行文件：E:\\AIPG\\Mini-Agent\\.venv\\Scripts\\pythonw.exe",
+        "参数：dashboard/server.py",
+        "工作目录：E:\\AIPG\\Mini-Agent",
+        "环境变量：PYTHONIOENCODING=utf-8",
+        "日志配置：stdout 和 stderr 分别记录到 dashboard/server.log 和 dashboard/server.err"
+      ]
+    },
+    {
+      "name": "install-service.bat",
+      "type": "file",
+      "observations": [
+        "用于安装/重新配置 Windows 服务的批处理文件",
+        "以管理员权限启动 NSSM GUI 进行服务配置"
+      ]
+    },
+    {
+      "name": "manage-service.bat",
+      "type": "file",
+      "observations": [
+        "服务管理批处理文件，菜单式操作",
+        "支持：启动服务、停止服务、重启服务、查看状态、查看日志、卸载服务"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys",
+      "type": "project",
+      "observations": [
+        "心理咨询师考试背题系统本地C/S版",
+        "技术栈：Streamlit 1.57 + python-docx 1.2 + JSON存储",
+        "已完成需求说明书和技术方案文档",
+        "心理咨询师考试背题系统项目目录",
+        "4大模块：背题/考试/错题本/配置",
+        "包含exmbase题库（11个docx文件）和data数据目录",
+        "1878题已解析入库，运行在http://localhost:8510"
+      ]
+    },
+    {
+      "name": "背题系统_需求说明书与技术方案.md",
+      "type": "file",
+      "observations": [
+        "位于E:\\LingMa\\exmsys\\",
+        "33KB，592行",
+        "包含完整的需求说明书（4大模块）和技术方案（架构设计）",
+        "包含ASCII界面设计、数据结构、核心算法伪代码"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\app.py",
+      "type": "file",
+      "observations": [
+        "页面路由：首页/背题系统/模拟考试/错题本/配置管理",
+        "Streamlit 应用主入口",
+        "侧边栏导航+错题角标",
+        "数据统计作为独立菜单项在导航栏中",
+        "综合训练路由到 pages/exam.py，模拟考试路由到 pages/mock_exam.py",
+        "已添加数据统计导航项和路由",
+        "导航菜单更新为6项：首页/背题系统/综合训练/模拟考试/错题本/配置管理"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\utils\\parser.py",
+      "type": "file",
+      "observations": [
+        "通过 infer_category(source_name) 根据文件名推断知识板块",
+        "支持三种题型：single/multi/judge",
+        "解析 docx 时自动添加 category 字段",
+        "自动MD5去重哈希",
+        "docx题库解析器",
+        "批量和单文件解析",
+        "咨询实务1~5→咨询实务，基础理论1~6→基础理论"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\utils\\data_manager.py",
+      "type": "file",
+      "observations": [
+        "智能去重导入(dedup_import)",
+        "extract_questions 新增 shuffle_types 参数（默认False，按单选→多选→判断顺序）",
+        "新增 get_category_count() 知识板块统计",
+        "新增 add_answer_record/load_answer_records/save_answer_records 答题过程记录",
+        "新增 save_study_record/update_study_record/find_study_record/load_study_records 会话持久化",
+        "新增 infer_category() 从文件名推断知识板块",
+        "按错题频率降序提取(get_top_wrong_questions)",
+        "随机抽取+答案判断工具函数",
+        "统一数据管理：题库/错题库/配置/考试记录"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\pages\\study.py",
+      "type": "file",
+      "observations": [
+        "背题系统页面",
+        "100题/轮(可配置)，即时反馈模式",
+        "正确答案绿色高亮，错误答案红色高亮+显示正确答案",
+        "底部导航网格，颜色标记状态：绿/红/黄/灰"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\pages\\exam.py",
+      "type": "file",
+      "observations": [
+        "模拟考试页面",
+        "定时倒计时(默认90分钟)，<5分钟红色警告",
+        "答题卡导航+提交试卷二次确认",
+        "自动评分+分题型统计+错题回顾"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\pages\\wrongbook.py",
+      "type": "file",
+      "observations": [
+        "错题本页面",
+        "按答错次数降序提取(默认50题)",
+        "即时反馈模式同背题系统",
+        "掌握移除+清空错题功能"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\pages\\settings.py",
+      "type": "file",
+      "observations": [
+        "支持批量导入exmbase目录和拖拽上传docx",
+        "已移除数据统计相关代码，专注于题库管理和系统设置",
+        "配置管理页面",
+        "三标签页：题库管理/系统设置/数据统计",
+        "保留两个Tab：题库管理、系统设置",
+        "MD5智能去重+数据备份+导出"
+      ]
+    },
+    {
+      "name": "步骤面板折叠功能 (dashboard)",
+      "type": "feature",
+      "observations": [
+        "过程输出完成后自动折叠为控制条，显示执行步数",
+        "折叠控制条包含'展开'/'折叠'按钮，可一键切换所有步骤",
+        "任务执行中自动展开步骤面板，完成后自动折叠",
+        "每个步骤仍可单独点击展开/折叠",
+        "出错时也会自动折叠面板以保持界面整洁"
+      ]
+    },
+    {
+      "name": "文件拖拽上传功能 (dashboard)",
+      "type": "feature",
+      "observations": [
+        "支持从桌面/资源管理器拖拽文件到输入区域上传",
+        "拖拽时显示蓝色虚线浮层提示'释放以上传文件'",
+        "支持多种文件格式：图片、PDF、DOCX、XLSX、PPTX、TXT、CSV、JSON、MD、代码文件等",
+        "上传后显示文件预览区，可移除单个文件",
+        "图片在上传后可预览缩略图",
+        "文件随消息一起发送到后端供AI处理"
+      ]
+    },
+    {
+      "name": "exmsys V2.0 需求变更",
+      "type": "documentation",
+      "observations": [
+        "五大功能改进的完整变更日志已写入背题系统_需求说明书与技术方案.md 附录",
+        "文档末尾新增 V2.0 版本变更日志章节，包含5项改进的详细说明和数据文件变更清单"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\data\\answer_records.json",
+      "type": "file",
+      "observations": [
+        "V2.0 新增，记录每次答题过程的全量数据",
+        "字段：question_id, user_answer, is_correct, mode(study/exam/wrongbook), session_id, category, timestamp",
+        "通过 add_answer_record() 写入，支持按板块统计分析"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\data\\study_records.json",
+      "type": "file",
+      "observations": [
+        "V2.0 新增，背题/考试会话的持久化记录",
+        "字段：session_id, mode, total, status(in_progress/completed/abandoned), answers, submitted, results, current_index, config",
+        "支持中途退出后恢复继续答题"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\data\\questions.json",
+      "type": "file",
+      "observations": [
+        "1878题全部已更新添加 category 字段",
+        "基础理论: 1083题，咨询实务: 795题"
+      ]
+    },
+    {
+      "name": "程序编程通用原则",
+      "type": "config",
+      "observations": [
+        "来源文件: E:\\LingMa\\程序改法修改规则.txt",
+        "共11条原则，所有代码修改必须严格遵守"
+      ]
+    },
+    {
+      "name": "原则1 - 分层模块化设计",
+      "type": "rule",
+      "observations": [
+        "坚持分层模块化设计原则",
+        "尽量减少代码冗余，便于维护"
+      ]
+    },
+    {
+      "name": "原则2 - 先分析再修改",
+      "type": "rule",
+      "observations": [
+        "每次修改bug前先回顾业务需求、设计文档和Bug修复记录",
+        "综合分析问题原因并提供解决方案",
+        "得到认可后再修改"
+      ]
+    },
+    {
+      "name": "原则3 - 不影响已有功能",
+      "type": "rule",
+      "observations": [
+        "已实现、确认可用的功能不能受到任何影响",
+        "修改后全面检查import语句"
+      ]
+    },
+    {
+      "name": "原则4 - 需求文档同步",
+      "type": "rule",
+      "observations": [
+        "修改内容与需求文档有冲突需提出并协商改进",
+        "判断是否需要补充到需求文档中"
+      ]
+    },
+    {
+      "name": "原则5 - 性能和用户体验",
+      "type": "rule",
+      "observations": [
+        "兼顾功能实现正确性和系统性能",
+        "用户操作界面反馈时间≤3秒",
+        "超过3秒必须要有文字提示给用户反馈"
+      ]
+    },
+    {
+      "name": "原则6 - 系统性覆盖修改",
+      "type": "rule",
+      "observations": [
+        "必须系统考虑问题",
+        "每次修改，整个工程所有涉及修改内容的都要覆盖修改到"
+      ]
+    },
+    {
+      "name": "原则7 - Bug修复记录",
+      "type": "rule",
+      "observations": [
+        "每次问题修改形成Bug和修复记录"
+      ]
+    },
+    {
+      "name": "原则8 - 防止Bug复现",
+      "type": "rule",
+      "observations": [
+        "之前出现过的Bug不能因修改后再次出现",
+        "每次修改后必须做好检查"
+      ]
+    },
+    {
+      "name": "原则9 - 较大调整后自检",
+      "type": "rule",
+      "observations": [
+        "较大的调整修改后，必须做全面的功能和性能逻辑自检"
+      ]
+    },
+    {
+      "name": "原则10 - 自动化测试",
+      "type": "rule",
+      "observations": [
+        "要有配套的自动化测试手段"
+      ]
+    },
+    {
+      "name": "原则11 - 文件管理",
+      "type": "rule",
+      "observations": [
+        "做好主程序文件和临时文件的管理",
+        "程序文件要放到单独的目录下，作为提交的主杆内容"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\docs\\bugfix_v2.1_20260527.md",
+      "type": "file",
+      "observations": [
+        "Bug修复与改进记录文件，遵循编程原则7生成",
+        "包含2个Bug修复和2个功能改进的详细分析"
+      ]
+    },
+    {
+      "name": "exmsys V2.1 知识板块细化",
+      "type": "config",
+      "observations": [
+        "知识板块从2大类(基础理论/咨询实务)细化为11个具体模块",
+        "基础理论6个：心理学导论、社会心理学、人格心理学、发展心理学、异常心理学、咨询心理学",
+        "咨询实务5个：心理咨询会谈技术、情绪调节与压力管理、心理危机识别、家庭教育与心理健康科普、心理咨询专业伦理与相关法律规范"
+      ]
+    },
+    {
+      "name": "exmsys V2.1 导航方案",
+      "type": "config",
+      "observations": [
+        "导航网格改用HTML内联样式（背景色直接写入style属性）",
+        "导航交互改为URL参数方式（?nav_study_to=N）",
+        "三个模块(study/exam/wrongbook)均已统一更新"
+      ]
+    },
+    {
+      "name": "MiniAgentRobot NSSM服务重启验证",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-26 确认NSSM服务MiniAgentRobot通过sc.exe管理，配置指向E:\\AIPG\\Mini-Agent\\.venv\\Scripts\\pythonw.exe dashboard\\server.py",
+        "NSSM服务在进程被杀后会自动重启新进程",
+        "PID 40104（旧进程）被终止后，NSSM自动启动PID 47960（新进程）",
+        "新进程加载了包含/api/upload端点的更新代码",
+        "通过curl.exe和python requests验证/api/upload在所有场景下均返回200成功"
+      ]
+    },
+    {
+      "name": "/api/upload 端点验证",
+      "type": "feature",
+      "observations": [
+        "支持普通文件上传返回url/filename/size/is_image",
+        "支持中文文件名和特殊字符文件名",
+        "无扩展名文件也能正常上传",
+        "空文件也能正常上传（size=0）",
+        "不传file字段时返回422校验错误（FastAPI默认行为）",
+        "超过10MB文件也能正常上传（后端不限制，前端有限制）",
+        "上传文件可通过/uploads/{filename}路由访问"
+      ]
+    },
+    {
+      "name": "拖拽上传 fileInput.files 只读问题",
+      "type": "bug",
+      "observations": [
+        "initDragDrop函数第1977行使用 fileInput.files = dt.files 赋值",
+        "HTMLInputElement.files 是只读属性，在浏览器中设置会静默失败",
+        "导致拖拽上传不生效（Chrome中不会报错但也不生效）",
+        "需要重构为直接调用上传函数而非通过input hack"
+      ]
+    },
+    {
+      "name": "拖拽上传 fileInput.files 只读问题已修复",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-26 已修复：重写了initDragDrop函数中的drop事件处理",
+        "移除了 fileInput.files = dt.files 的只读属性赋值",
+        "改用 async function uploadDroppedFile(file) 直接上传",
+        "每个文件独立上传，支持错误提示",
+        "非JSON响应时显示HTTP状态码"
+      ]
+    },
+    {
+      "name": "上传功能错误处理增强",
+      "type": "feature",
+      "observations": [
+        "2026-05-26 增强：三个上传路径均增加了响应类型检查",
+        "检查 resp.headers.get('content-type') 是否包含 'application/json'",
+        "非JSON响应时显示具体HTTP状态码，而非模糊的'未知错误'",
+        "文件选择上传(handleFileSelect)、拖拽上传(uploadDroppedFile)、粘贴上传(handlePaste)全部覆盖"
+      ]
+    },
+    {
+      "name": "RetryConfig类型不匹配Bug",
+      "type": "bugfix",
+      "observations": [
+        "根因: mini_agent.config.py 和 mini_agent.retry.py 都定义了同名的 RetryConfig 类，但不同字段",
+        "mini_agent.config.RetryConfig (Pydantic模型) 没有 retryable_exceptions 字段",
+        "mini_agent.retry.RetryConfig (重试机制) 有 retryable_exceptions 字段",
+        "server.py 第167行直接传了 config.llm.retry (Pydantic版本) 给 LLMClient",
+        "LLMWrapper 和 client 接收后传递给 async_retry，访问不存在的属性导致 AttributeError",
+        "cli.py 正确处理了这个问题（手动转换），但 server.py 没有",
+        "2026-05-26 修复: 在 server.py 中添加了从 Pydantic RetryConfig 到 retry RetryConfig 的转换"
+      ]
+    },
+    {
+      "name": "dashboard/server.py save_conv title fix",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-26: 修复会话重命名后刷新页面名字变化的问题",
+        "改进 save_conv 标题优先级: front_title → current_conv_title → file_title (保留重命名结果) → message_truncate",
+        "改进 WebSocketDisconnect 自动保存: 优先读取文件中已有标题"
+      ]
+    },
+    {
+      "name": "dashboard/index.html upload error fix",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-26: 改进上传附件错误提示",
+        "按钮上传/拖拽上传/粘贴上传统一显示 HTTP 状态码和响应片段",
+        "修复 handlePaste 阻止默认行为的问题：无文件时不阻止文本粘贴"
+      ]
+    },
+    {
+      "name": "Robot 界面工具执行流程恢复",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-26 恢复到最初简洁模式",
+        "移除了 thinking handler 中 ensureStepPanelExpanded() 调用，保持步骤面板折叠",
+        "简化了 showThinking() 函数：只更新右上角状态显示，不在步骤面板中创建 thinking-toast 元素",
+        "简化了 interim_text handler：不显示中间文本，只更新状态为'处理中...'",
+        "处理过程中步骤面板保持折叠状态（detail.style.display = 'none'），用户可手动点击展开",
+        "工具执行状态（⏳→✅/❌）在折叠的步骤面板中静默更新",
+        "完成后 collapseStepPanel() 保留面板并添加折叠/展开控制条",
+        "最终答案通过 finalAnswerEl 在消息列表底部独立显示"
+      ]
+    },
+    {
+      "name": "Robot 交互流程改造 Round32",
+      "type": "feature",
+      "observations": [
+        "处理过程中 thinking 实时显示在消息流中（thinking-message 样式，带折叠展开功能）",
+        "interim_text 实时显示在消息流中（interim-message 样式）",
+        "工具执行步骤默认展开（detail.style.display = block），用户实时看到工具执行进度",
+        "done 后自动折叠：collapseThinkingMsg 折叠思考内容、collapseInterimMsg 折叠中间文本、collapseStepPanel 折叠步骤面板",
+        "折叠后的思考过程可点击标题展开，中间文本可点击'展开查看'恢复",
+        "最终答案(final_answer)单独显示在消息底部"
+      ]
+    },
+    {
+      "name": "showThinking 函数",
+      "type": "code",
+      "observations": [
+        "在消息流中创建 thinking-message 元素，包含思考过程内容",
+        "带有可折叠的 thinking-header（点击切换展开/折叠）",
+        "支持更新已有思考内容，不会重复创建",
+        "插入到 finalAnswerEl 之前"
+      ]
+    },
+    {
+      "name": "showInterimText 函数",
+      "type": "code",
+      "observations": [
+        "在消息流中创建 interim-message 元素显示中间文本",
+        "支持更新已有中间文本内容",
+        "done 后自动折叠为摘要文本，点击可展开恢复"
+      ]
+    },
+    {
+      "name": "collapseThinkingMsg/collapseInterimMsg",
+      "type": "code",
+      "observations": [
+        "collapseThinkingMsg: 隐藏思考内容，修改 toggle 图标为▸",
+        "collapseInterimMsg: 保存原始文本到 savedInterimText，替换为折叠摘要",
+        "expandInterimMsg: 从 savedInterimText 恢复原始中间文本"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\pages\\mock_exam.py",
+      "type": "file",
+      "observations": [
+        "模拟考试页面，固定两科规则不可配置",
+        "心理学综合（上午）：单选150×0.4 + 多选50×0.6 + 判断50×0.2 = 100分，120分钟",
+        "咨询实务（下午）：单选140×0.4 + 多选60×0.6 + 不定项10×0.8 = 100分，120分钟",
+        "两科独立计时、独立提交，先考心理学综合再考咨询实务",
+        "答错自动同步到错题本，以最后一次答题结果为准"
+      ]
+    },
+    {
+      "name": "exmsys 模拟考试模块",
+      "type": "feature",
+      "observations": [
+        "导航新增'模拟考试'菜单项（🎯图标）",
+        "使用 MOCK_EXAM_CONFIG 固定配置（不可在设置中修改）",
+        "两科成绩独立展示，最终汇总显示总成绩"
+      ]
+    },
+    {
+      "name": "dashboard 步骤面板残留和历史消息修复 (2026-06-09)",
+      "type": "bugfix",
+      "observations": [
+        "修复了任务执行完成后步骤面板残留的问题",
+        "修复了刷新页面后历史消息中出现非用户发送内容的问题",
+        "后端 server.py save_conv 逻辑改为只保留 user + 最后一条有内容的 assistant 消息",
+        "前端 index.html done 事件改为先保存会话，回调中再清理 final-answer DOM",
+        "前端 error 事件也同步清理 final-answer DOM 元素",
+        "服务已在端口 5002 重启成功"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\pages\\statistics.py",
+      "type": "file",
+      "observations": [
+        "新建的数据统计独立功能模块",
+        "包含5个Tab：题库统计、错题统计、答题统计、考试记录、学习记录",
+        "支持按知识板块统计、高频错题TOP20、每日学习量趋势等",
+        "从配置管理中拆分出的独立页面"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\exmsys\\pages\\home.py",
+      "type": "file",
+      "observations": [
+        "快速入口新增『数据统计』按钮",
+        "点击可跳转到数据统计页面"
+      ]
+    },
+    {
+      "name": "exmsys 模拟考试双入口",
+      "type": "feature",
+      "observations": [
+        "模拟考试首页改为两个独立入口按钮：'开始心理学综合'和'开始咨询实务'",
+        "用户可以选择先考任一科目，不再强制先考心理学综合",
+        "每个入口按钮显示对应的题型、题数和时间信息",
+        "修改文件：pages/mock_exam.py 的 _show_mock_start() 函数"
+      ]
+    },
+    {
+      "name": "exmsys 数据统计独立模块",
+      "type": "feature",
+      "observations": [
+        "数据统计已从配置管理中拆分出来，作为独立功能模块",
+        "对应文件：pages/statistics.py",
+        "菜单导航：app.py 中已有'数据统计'菜单项（📊）",
+        "配置管理（settings.py）中已无统计相关代码",
+        "该需求已满足，无需额外修改"
+      ]
+    },
+    {
+      "name": "Robot界面最终答案不显示修复",
+      "type": "bugfix",
+      "observations": [
+        "2026-05-27 修复：done事件中移除了finalAnswerEl = null",
+        "改为使用scrollIntoView定位最终答案 + 后备创建逻辑",
+        "error事件也移除了finalAnswerEl = null",
+        "服务已重启，端口5002正常运行"
+      ]
+    },
+    {
+      "name": "E:\\工作目录\\通信（含PIS）项目中标（2015-至今）.xlsx",
+      "type": "file",
+      "observations": [
+        "原始Excel文件，包含2015年至今的轨道交通通信系统及PIS项目中标数据",
+        "表格结构含分公司、省份、城市、工程范围、中标单位、项目名称、中标价等字段",
+        "主要数据来源为www.rail-transit.com轨道交通网",
+        "共519行数据，30列信息",
+        "Excel文件包含515行数据，30列字段",
+        "文件已备份为tongxin_data.xlsx并解压分析",
+        "已有数据行包含2020年以来的大量项目信息",
+        "数据来源为rail-transit.com轨道交通网",
+        "覆盖2015年至2023年全国轨道交通通信/PIS中标项目"
+      ]
+    },
+    {
+      "name": "轨道交通通信系统中标厂商分析",
+      "type": "analysis",
+      "observations": [
+        "河北远东通信是最大赢家，在多城市中标专网通信",
+        "通号通信信息集团（含中国通号上海工程局）排名第二",
+        "南京熊猫信息在华东区域有较强优势",
+        "中兴通讯主要中标广州、西安等城市通信项目",
+        "PIS领域上海鸣啸信息科技、南京康尼电子有较多业绩"
+      ]
+    },
+    {
+      "name": "轨道交通网www.rail-transit.com",
+      "type": "website",
+      "observations": [
+        "为中国轨道交通行业信息发布平台",
+        "提供招标、中标信息发布服务",
+        "是轨道交通通信/PIS项目招标主要信息源"
+      ]
+    },
+    {
+      "name": "C:\\temp\\中标厂家信息汇总_2020起.csv",
+      "type": "file",
+      "observations": [
+        "简化版汇总CSV，包含2020年以来163条中标记录",
+        "9列关键信息：序号、省份、城市、招标时间、项目名称、中标人、中标金额(万元)、招标单位、工程范围",
+        "UTF-8编码，可直接用Excel打开"
+      ]
+    },
+    {
+      "name": "C:\\temp\\轨道交通_通信PIS中标数据汇总_2020起.txt",
+      "type": "file",
+      "observations": [
+        "详细汇总报告，按年度和城市分类",
+        "包含163条记录的完整描述信息",
+        "年度统计：2020年37条、2021年36条、2022年49条、2023年31条、2024年10条"
+      ]
+    },
+    {
+      "name": "全国轨道交通通信PIS中标数据2020-2024",
+      "type": "project",
+      "observations": [
+        "涵盖全国主要城市轨道交通通信系统及PIS招标项目",
+        "主要中标厂家包括：通号通信信息集团、河北远东通信、南京熊猫信息、中国通号上海工程局、烽火通信、中兴系统等",
+        "数据时间范围：2020年1月至2024年5月"
+      ]
+    },
+    {
+      "name": "dashboard/server.py LLM超时+异常兜底修复 (2026-07-15)",
+      "type": "bugfix",
+      "observations": [
+        "修复了LLM调用卡住时不返回也不抛异常导致界面永久等待的问题",
+        "新增 asyncio.wait_for() 给 llm.generate() 添加120秒超时保护",
+        "超时时自动清理不完整的assistant消息并推送error+done到前端",
+        "在 WebSocket 消息循环中给 run_agent_stream() 调用处添加外层 try/except 兜底",
+        "所有 ws.send_text() 调用均添加 try/except 保护，防止 WebSocket 断开导致级联崩溃"
+      ]
+    },
+    {
+      "name": "WordStyle-Dev 大纲级别虚拟样式功能",
+      "type": "feature",
+      "observations": [
+        "桌面版(desk/)和开发版(root)的 doc_converter.py 均已添加大纲级别虚拟样式功能",
+        "新增 get_outline_virtual_styles() 方法，检测 outlineLvl 并生成 [大纲级别 N] 样式名",
+        "get_all_styles_from_doc() 增强为返回虚拟样式名",
+        "copy_paragraph_with_images() 中大纲段落优先用 [大纲级别 N] 虚拟名查找用户映射",
+        "app.py 样式分析循环中新增 outlineLvl 检测，生成虚拟样式名",
+        "桌面版 doc_converter_gui.py 的两个分析函数均已添加 outlineLvl 检测",
+        "测试通过：`[大纲级别 1]` → `BN_Title1`、`[大纲级别 2]` → `BN_Title2` 映射正确",
+        "没有自定义映射的级别自动回退到默认 Heading N 样式"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\WordStyle-Dev\\doc_converter.py",
+      "type": "file",
+      "observations": [
+        "get_all_styles_from_doc() 已增强（第140行以后）",
+        "新增 get_outline_virtual_styles() 方法",
+        "copy_paragraph_with_images() 第572行附近的大纲样式查找已修改",
+        "支持 `[大纲级别 N]` 虚拟样式名映射"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\WordStyle-Dev\\app.py",
+      "type": "file",
+      "observations": [
+        "第870行样式分析循环已添加 outlineLvl 检测",
+        "为大纲段落生成 `[大纲级别 N]` 虚拟样式名"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\WordStyle-Dev\\desk\\doc_converter.py",
+      "type": "file",
+      "observations": [
+        "get_all_styles_from_doc() 已增强",
+        "新增 get_outline_virtual_styles() 方法",
+        "copy_paragraph_with_images() 大纲样式查找已修改"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\WordStyle-Dev\\desk\\doc_converter_gui.py",
+      "type": "file",
+      "observations": [
+        "单文件分析函数 analyze_source_styles_with_progress 已添加 outlineLvl 检测",
+        "多文件分析函数 analyze_in_background 已添加 outlineLvl 检测"
+      ]
+    },
+    {
+      "name": "WordStyle-Dev/components/config_panel.py",
+      "type": "file",
+      "observations": [
+        "Web版转换配置区组件",
+        "修复控件对齐问题：完善CSS统一控件高度和垂直居中",
+        "修复图片上传问题：使用动态key刷新file_uploader，防止fragment内状态丢失",
+        "切换hint_type时递增_upload_key强制刷新组件",
+        "清除图片时同样递增key"
+      ]
+    },
+    {
+      "name": "WordStyle-Pub/components/config_panel.py",
+      "type": "file",
+      "observations": [
+        "生产环境转换配置区组件",
+        "已从旧版同步到新版，包含所有Dev版的修复"
+      ]
+    },
+    {
+      "name": "WordStyle-Pub/app.py",
+      "type": "file",
+      "observations": [
+        "生产环境主应用",
+        "修复render_conversion_config()解包参数不匹配问题，补充do_hint/hint_type/hint_text/hint_image_path/hint_style/use_list_style参数"
+      ]
+    },
+    {
+      "name": "E:\\LingMa\\WordStyle\\WordStyle-Dev\\docs\\02-桌面版样式映射重构需求文档.md",
+      "type": "file",
+      "observations": [
+        "WordStyle 桌面版样式映射重构的完整需求文档",
+        "包含 4 步配置的详细说明、界面ASCII设计图、数据流、6项设计原则",
+        "涵盖标题样式映射、应答句配置、样式映射（含列表段落虚拟样式）、兜底配置",
+        "文档创建日期：2026-07-16，版本 V1.0"
+      ]
+    },
+    {
+      "name": "WordStyle-Dev/desk/doc_converter_gui.py",
+      "type": "file",
+      "observations": [
+        "样式映射对话框 - 修复完全空白问题",
+        "修复1: 对话框创建后立即 update_idletasks 确保布局计算",
+        "修复2: 移除 toggle_answer_section 和 create_dialog 中重复的 rebuild_style_mapping 调用",
+        "修复3: body_styles 为空时显示橙色醒目提示，替代灰色小字",
+        "修复4: 滚动区域使用 dialog.width 兜底（canvas尚未显示时）",
+        "修复5: 内容宽度最小值设为860px，避免宽度计算异常",
+        "修复6: 滚动区域更新延迟从10ms改为50ms+100ms双重保障",
+        "修复7: 在 open_style_mapping 中增加模板样式为空的检测和提示"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "from": "Mini-Agent 页面交互界面",
+      "to": "dashboard/index.html",
+      "type": "包含主界面"
+    },
+    {
+      "from": "Mini-Agent 页面交互界面",
+      "to": "workdir/web_server.py",
+      "type": "包含后端服务器(V3.1)"
+    },
+    {
+      "from": "Mini-Agent 页面交互界面",
+      "to": "workdir/server_fastapi.py",
+      "type": "包含后端服务器(V4.0)"
+    },
+    {
+      "from": "Mini-Agent 页面交互界面",
+      "to": "workdir/demo_page.html",
+      "type": "包含演示页面(V1)"
+    },
+    {
+      "from": "Flask 版本 (V3.1)",
+      "to": "workdir/web_server.py",
+      "type": "实现于"
+    },
+    {
+      "from": "FastAPI 版本 (V4.0)",
+      "to": "workdir/server_fastapi.py",
+      "type": "实现于"
+    },
+    {
+      "from": "FastAPI 版本 (V4.0)",
+      "to": "dashboard/index.html",
+      "type": "使用界面"
+    },
+    {
+      "from": "跨会话记忆持久化机制",
+      "to": "mini_agent/tools/memory_loader.py",
+      "type": "实现于"
+    },
+    {
+      "from": "跨会话记忆持久化机制",
+      "to": "conversation_memory.md",
+      "type": "存储于"
+    },
+    {
+      "from": "跨会话记忆持久化机制",
+      "to": "memory_data/conversation_history.json",
+      "type": "存储于"
+    },
+    {
+      "from": "跨会话记忆持久化机制",
+      "to": "mini_agent/tools/save_memory_tool.py",
+      "type": "实现于"
+    },
+    {
+      "from": "万里",
+      "to": "Mini-Agent 页面交互界面",
+      "type": "拥有"
+    },
+    {
+      "from": "万里",
+      "to": "E:\\LingMa\\WordStyle",
+      "type": "拥有"
+    }
+  ],
+  "user_requirements": {
+    "priorities": [
+      {
+        "priority": "最高",
+        "requirement": "跨会话记忆持久化",
+        "description": "用户希望 AI 能在不同会话间保持上下文连续性，记住所有的对话内容"
+      },
+      {
+        "priority": "高",
+        "requirement": "WordStyle项目分析",
+        "description": "用户要求深入分析 E:\\LingMa\\WordStyle 项目，列出存在的问题和潜在问题"
+      },
+      {
+        "priority": "中",
+        "requirement": "项目界面完整性",
+        "description": "Mini-Agent 网页交互界面的功能完善和稳定运行"
+      }
+    ]
+  },
+  "unfinished_tasks": [
+    "WordStyle项目代码清理：删除临时脚本(fix_*.py, test_*.py, analyze_*.py等)",
+    "WordStyle项目代码清理：删除残留的 .err.log、结果文件、临时文件",
+    "WordStyle项目重构：消除 app.py 中重复的配置常量和工具函数（使用config.py和utils.py）",
+    "可能的项目部署上线",
+    "考虑是否将记忆系统升级为更完善的版本（增量保存、自动过期、搜索增强）"
+  ],
+  "completed_tasks": [
+    "【已完成】实现了启动时自动加载记忆的机制",
+    "创建了 memory_loader.py 模块，支持 JSON/Markdown/JSONL 三种格式",
+    "集成了 cli.py 启动流程，自动注入记忆到 system prompt",
+    "更新了 system_prompt.md 添加了跨会话记忆使用说明",
+    "【已完成】WordStyle项目深度代码审计：分析了71个Python文件、架构文档、后端架构",
+    "【已完成】WordStyle项目问题清单编制：列出代码重复、目录混乱、残留文件等问题",
+    "【V2升级】记忆系统升级：新增退出时自动保存（auto-save on exit）",
+    "【V2升级】创建 save_memory_tool.py：AI可主动调用 save_conversation_summary 和 update_memory_entities",
+    "【V2升级】所有退出路径（/exit, quit, Ctrl+C）均集成自动保存",
+    "【V2升级】更新 system_prompt.md：明确指导AI在对话结束时保存记忆"
+  ]
+}
