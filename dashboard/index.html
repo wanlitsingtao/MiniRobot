@@ -57,6 +57,12 @@ body {
   flex-direction: column;
   flex-shrink: 0;
   height: 100vh;
+  transition: margin-left 0.25s ease, opacity 0.25s ease;
+}
+.sidebar.collapsed {
+  margin-left: calc(-1 * var(--sidebar-width));
+  opacity: 0;
+  pointer-events: none;
 }
 
 .sidebar-header {
@@ -746,6 +752,79 @@ body {
 }
 .message.user .msg-time { text-align: right; }
 
+/* 复制按钮 */
+.msg-copy-btn {
+  position: absolute;
+  bottom: 4px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+  z-index: 2;
+  line-height: 1;
+}
+.msg-bubble {
+  position: relative;
+}
+.msg-bubble:hover .msg-copy-btn {
+  opacity: 1;
+}
+.msg-copy-btn:hover {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+.msg-copy-btn.copied {
+  background: #10b981;
+  color: white;
+  border-color: #10b981;
+}
+
+/* 回到底部按钮 */
+.scroll-bottom-btn {
+  position: absolute;
+  bottom: 16px;
+  right: 24px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  transition: opacity 0.2s, transform 0.2s, background 0.15s;
+  z-index: 10;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+.scroll-bottom-btn.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.scroll-bottom-btn:hover {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+  transform: translateY(0) scale(1.05);
+}
+
 /* Tool Call Cards */
 .tool-calls {
   margin-top: 10px;
@@ -1390,7 +1469,7 @@ body {
       <span class="topbar-badge" id="modelBadge">连接中...</span>
     </div>
     <div class="topbar-right">
-      <div class="topbar-history-btn" id="historyBtn" onclick="toggleHistoryDropdown()" title="历史会话">
+      <div class="topbar-history-btn" id="historyBtn" onclick="toggleSidebar()" title="切换侧边栏">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         <span class="history-badge" id="historyBadge" style="display:none;">0</span>
       </div>
@@ -1398,37 +1477,22 @@ body {
       <div class="topbar-jump-btn" id="jumpBtn" onclick="toggleJumpDropdown()" title="查看当前会话历史消息">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><polyline points="19 14 12 21 5 14"/></svg>
       </div>
+      <!-- 当前会话消息定位下拉菜单 -->
+      <div class="jump-dropdown" id="jumpDropdown" style="display:none;">
+        <div class="jump-dropdown-header">
+          <span>📋 消息定位 <span id="jumpCount" style="font-size:12px;color:var(--text-muted);font-weight:400;"></span></span>
+          <span class="jump-dropdown-close" onclick="hideJumpDropdown()">&times;</span>
+        </div>
+        <div class="jump-dropdown-list" id="jumpDropdownList">
+          <div class="jump-dropdown-empty">暂无消息</div>
+        </div>
+      </div>
       <div class="status-indicator">
         <span class="status-dot" id="statusDot"></span>
         <span id="statusText">连接中</span>
       </div>
     </div>
   </header>
-
-  <!-- 历史会话下拉菜单 -->
-  <div class="history-dropdown" id="historyDropdown" style="display:none;">
-    <div class="history-dropdown-header">
-      <span>历史会话</span>
-      <span class="history-dropdown-close" onclick="hideHistoryDropdown()">&times;</span>
-    </div>
-    <div class="history-dropdown-search">
-      <input type="text" id="historySearchInput" placeholder="搜索会话..." oninput="filterHistoryDropdown(this.value)">
-    </div>
-    <div class="history-dropdown-list" id="historyDropdownList">
-      <!-- 动态渲染 -->
-    </div>
-  </div>
-
-  <!-- 当前会话消息定位下拉菜单 -->
-  <div class="jump-dropdown" id="jumpDropdown" style="display:none;">
-    <div class="jump-dropdown-header">
-      <span>📋 消息定位 <span id="jumpCount" style="font-size:12px;color:var(--text-muted);font-weight:400;"></span></span>
-      <span class="jump-dropdown-close" onclick="hideJumpDropdown()">&times;</span>
-    </div>
-    <div class="jump-dropdown-list" id="jumpDropdownList">
-      <div class="jump-dropdown-empty">暂无消息</div>
-    </div>
-  </div>
 
   <!-- Chat Area -->
   <div class="chat-area">
@@ -1448,6 +1512,8 @@ body {
           <span class="welcome-hint" onclick="sendMsg('介绍一下你自己')">👋 自我介绍</span>
         </div>
       </div>
+      <!-- 回到底部按钮 -->
+      <button class="scroll-bottom-btn" id="scrollBottomBtn" onclick="scrollToBottom()" title="回到底部">↓</button>
     </div>
 
     <!-- Input Area -->
@@ -1552,8 +1618,6 @@ function toggleJumpDropdown() {
     hideJumpDropdown();
     return;
   }
-  // 关闭历史会话下拉
-  hideHistoryDropdown();
   try {
     buildJumpList();
   } catch (e) {
@@ -1798,6 +1862,14 @@ function filterConversations(query) {
   });
 }
 
+// 切换侧边栏显示/隐藏
+function toggleSidebar() {
+  const sidebar = document.querySelector('.sidebar');
+  if (sidebar) {
+    sidebar.classList.toggle('collapsed');
+  }
+}
+
 function switchConv(convId) {
   if (convId === currentConvId) return;
   if (isProcessing) {
@@ -1972,7 +2044,7 @@ function addMessage(role, content, extraHtml = '') {
   div.id = 'msg-' + userMsgIndex;
   let bubble = formatContent(content);
   if (extraHtml) bubble += extraHtml;
-  div.innerHTML = '<div class="msg-avatar">' + avatar + '</div><div class="msg-body"><div class="msg-bubble">' + bubble + '</div><div class="msg-time">' + time + '</div></div>';
+  div.innerHTML = '<div class="msg-avatar">' + avatar + '</div><div class="msg-body"><div class="msg-bubble">' + bubble + '<button class="msg-copy-btn" onclick="copyMsgContent(this)" title="复制内容">📋</button></div><div class="msg-time">' + time + '</div></div>';
   messagesEl.appendChild(div);
   scrollToBottom();
   return div;
@@ -1986,6 +2058,49 @@ function scrollToBottom() {
     setTimeout(() => {
       msgContainer.scrollTop = msgContainer.scrollHeight;
     }, 50);
+  });
+}
+
+// 回到底部按钮显示/隐藏
+const scrollBottomBtn = document.getElementById('scrollBottomBtn');
+msgContainer.addEventListener('scroll', () => {
+  const threshold = 300; // 距离底部超过300px时显示
+  const isNearBottom = msgContainer.scrollHeight - msgContainer.scrollTop - msgContainer.clientHeight < threshold;
+  scrollBottomBtn.classList.toggle('visible', !isNearBottom);
+});
+
+// 复制消息内容
+function copyMsgContent(btn) {
+  // 找到所在的消息气泡
+  const bubble = btn.closest('.msg-bubble');
+  if (!bubble) return;
+  // 获取文本内容（排除按钮自身的文本）
+  const text = bubble.cloneNode(true);
+  const copyBtn = text.querySelector('.msg-copy-btn');
+  if (copyBtn) copyBtn.remove();
+  const content = text.textContent.trim();
+  // 使用 Clipboard API 复制
+  navigator.clipboard.writeText(content).then(() => {
+    btn.textContent = '✓';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋';
+      btn.classList.remove('copied');
+    }, 1500);
+  }).catch(() => {
+    // 降级方案
+    const ta = document.createElement('textarea');
+    ta.value = content;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.textContent = '✓';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋';
+      btn.classList.remove('copied');
+    }, 1500);
   });
 }
 
@@ -2099,9 +2214,12 @@ function ensureFinalAnswer() {
   const div = document.createElement('div');
   div.className = 'message assistant final-answer';
   div.dataset.role = 'assistant';
+  userMsgIndex++;
+  div.dataset.msgIdx = userMsgIndex;
+  div.id = 'msg-' + userMsgIndex;
   const now = new Date();
   const time = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-  div.innerHTML = '<div class="msg-avatar">🤖</div><div class="msg-body"><div class="msg-bubble"></div><div class="msg-time">' + time + '</div></div>';
+  div.innerHTML = '<div class="msg-avatar">🤖</div><div class="msg-body"><div class="msg-bubble"><button class="msg-copy-btn" onclick="copyMsgContent(this)" title="复制内容">📋</button></div><div class="msg-time">' + time + '</div></div>';
   messagesEl.appendChild(div);
   finalAnswerEl = div;
   scrollToBottom();
@@ -2168,11 +2286,6 @@ function handleWSMessage(data) {
 
     case 'conv_list':
       renderConvList(data.conversations || []);
-      // 同步更新历史会话下拉菜单
-      const hlist = document.getElementById('historyDropdownList');
-      if (hlist && document.getElementById('historyDropdown').style.display !== 'none') {
-        renderHistoryDropdown(data.conversations || []);
-      }
       // 同步更新历史会话徽章
       const badge = document.getElementById('historyBadge');
       if (badge) {
@@ -2201,11 +2314,6 @@ function handleWSMessage(data) {
       if (messageHistory.length === 0) welcomeEl.style.display = 'flex';
       convList.querySelectorAll('.conv-item').forEach(el => {
         el.classList.toggle('active', el.dataset.id === currentConvId);
-      });
-      // 同步更新下拉菜单的高亮
-      document.querySelectorAll('.history-dropdown-item').forEach(el => {
-        const onclickAttr = el.getAttribute('onclick') || '';
-        el.classList.toggle('active', onclickAttr.includes("'" + currentConvId + "'"));
       });
       // 更新徽章
       const badge2 = document.getElementById('historyBadge');
