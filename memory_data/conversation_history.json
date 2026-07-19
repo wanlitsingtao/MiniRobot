@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-07-19 10:53",
+  "last_updated": "2026-07-19 13:28",
   "user": {
     "name": "万里",
     "nickname": "wanli",
@@ -1277,6 +1277,86 @@
       "key_points": [
         "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
         "共33条消息，1步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-117",
+      "date": "2026-07-19 12:41",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+        "共25条消息，29步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-118",
+      "date": "2026-07-19 12:54",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+        "共27条消息，30步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-119",
+      "date": "2026-07-19 12:57",
+      "summary": "以下是你最后一次崩溃前给我的分析：",
+      "key_points": [
+        "用户讨论了: 以下是你最后一次崩溃前给我的分析：",
+        "会话时长: 2分钟，共2条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-120",
+      "date": "2026-07-19 13:06",
+      "summary": "Unhandled exception in event loop:",
+      "key_points": [
+        "用户讨论了: Unhandled exception in event loop:",
+        "会话时长: 0分钟，共2条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-121",
+      "date": "2026-07-19 13:09",
+      "summary": "你总是报这个错误，然后就不工作了。❌ Error: 'utf-8' codec can't encode characters in position 7...",
+      "key_points": [
+        "用户讨论了: 你总是报这个错误，然后就不工作了。❌ Error: 'utf-8' codec can't encode characters in position 7...",
+        "会话时长: 3分钟，共93条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-122",
+      "date": "2026-07-19 13:13",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+        "共29条消息，65步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-123",
+      "date": "2026-07-19 13:18",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+        "共47条消息，6步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-124",
+      "date": "2026-07-19 13:28",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。📋",
+        "共218条消息，98步执行",
         "来源: Robot Web Dashboard"
       ]
     }
