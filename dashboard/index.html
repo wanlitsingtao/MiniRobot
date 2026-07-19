@@ -1913,6 +1913,7 @@ function saveCurrentConv(callback) {
     type: 'save_conv',
     conv_id: currentConvId,
     title: currentConvTitle,
+    messages: msgs,
     created_at: now,
     updated_at: now
   }));
@@ -2606,6 +2607,14 @@ function removeFile(idx) {
 
 /**
  * 中断机器人执行
+ * 
+ * 说明：点击停止按钮后发送 'stop' 消息给后端，
+ * 后端收到后会设置 cancel_event，run_agent_stream 检测到后退出，
+ * 然后后端推送 'done' 消息，前端在 'done' 处理中恢复输入状态。
+ * 
+ * 注意：不能在此处立即恢复输入（isProcessing=false），
+ * 因为后端可能还在执行工具调用（工具执行循环中检测中断需要时间），
+ * 如果立即恢复输入，用户可能发送新消息导致两条消息同时执行。
  */
 function stopAgent() {
   if (!isProcessing) return;
@@ -2613,18 +2622,12 @@ function stopAgent() {
     ws.send(JSON.stringify({
       type: 'stop'
     }));
-    // 立即恢复输入
-    isProcessing = false;
-    setStatus('online', '已连接');
-    inputEl.disabled = false;
-    btnSend.disabled = false;
-    document.getElementById('btnAttach').disabled = false;
+    // 不立即重置 isProcessing，等待后端返回 'done' 后再恢复
+    // 立即隐藏停止按钮，显示等待状态
     const stopBtn = document.getElementById('btnStop');
     if (stopBtn) stopBtn.style.display = 'none';
-    // 添加中断提示
-    addMessage('assistant', '⏹️ 已中断');
-    showToast('⏹️ 已中断机器人执行', 'success');
-    scrollToBottom();
+    setStatus('busy', '⏹️ 正在中断...');
+    showToast('⏹️ 正在中断机器人执行...', 'info');
   }
 }
 

@@ -268,11 +268,18 @@ async def websocket_chat(ws: WebSocket):
                     "type": "status",
                     "content": "⏹️ 正在中断..."
                 }))
+                await ws.send_text(json.dumps({
+                    "type": "done"
+                }))
                 continue
 
             elif msg_type == "message":
                 user_text = msg_data.get("content", "").strip()
                 attachments = msg_data.get("attachments", [])  # 文件附件列表
+
+                # 【核心修复】收到新消息时重置中断事件
+                # 解决：上次停止后 cancel_event 仍为 set 状态，导致后续消息无法执行的问题
+                cancel_event.clear()
 
                 # 如果有附件，将附件信息附加到文本中
                 if attachments:
@@ -361,19 +368,29 @@ async def websocket_chat(ws: WebSocket):
                 """手动保存当前会话"""
                 conv_id = msg_data.get("conv_id", "")
                 if conv_id and conv_id == current_conv_id:
-                    # 从 agent 提取消息：保存所有 user 消息和所有有内容的 assistant 回复
-                    msgs = []
-                    for m in agent.messages:
-                        content = m.content or ""
-                        # 过滤掉自动生成的 Assistant Execution Summary
-                        if content.startswith("[Assistant Execution Summary]"):
-                            continue
-                        if m.role == "user":
-                            msgs.append({"role": "user", "content": content})
-                        elif m.role == "assistant":
-                            # 保存所有有内容的 assistant 消息（不仅仅是 final_answer）
-                            if content.strip():
-                                msgs.append({"role": "assistant", "content": content})
+                    # 优先使用前端从 DOM 提取的消息（刷新后 agent.messages 为空）
+                    msgs = msg_data.get("messages")
+                    if msgs is None:
+                        # 降级方案：从 agent 提取消息，按 user → assistant 交替配对排列
+                        msgs = []
+                        current_user = None
+                        for m in agent.messages:
+                            content = m.content or ""
+                            if content.startswith("[Assistant Execution Summary]"):
+                                continue
+                            if m.role == "user":
+                                if current_user is not None:
+                                    msgs.append({"role": "user", "content": current_user})
+                                    current_user = None
+                                current_user = content
+                            elif m.role == "assistant":
+                                if content.strip():
+                                    if current_user is not None:
+                                        msgs.append({"role": "user", "content": current_user})
+                                        current_user = None
+                                    msgs.append({"role": "assistant", "content": content})
+                        if current_user is not None:
+                            msgs.append({"role": "user", "content": current_user})
                     
                     # 标题优先级：
                     # 1. 前端传来的 title（最直接）
@@ -486,16 +503,25 @@ async def websocket_chat(ws: WebSocket):
         # 如果有 agent 消息，从 agent 拉取最新消息；否则用缓存的 conv_messages_for_save
         latest_msgs = None
         if hasattr(agent, 'messages') and agent.messages:
+            # 按 user → assistant 交替配对排列
             latest_msgs = []
+            current_user = None
             for m in agent.messages:
                 content = m.content or ""
                 if content.startswith("[Assistant Execution Summary]"):
                     continue
                 if m.role == "user":
-                    latest_msgs.append({"role": "user", "content": content})
+                    if current_user is not None:
+                        latest_msgs.append({"role": "user", "content": current_user})
+                    current_user = content
                 elif m.role == "assistant":
                     if content.strip():
+                        if current_user is not None:
+                            latest_msgs.append({"role": "user", "content": current_user})
+                            current_user = None
                         latest_msgs.append({"role": "assistant", "content": content})
+            if current_user is not None:
+                latest_msgs.append({"role": "user", "content": current_user})
         save_msgs = latest_msgs or conv_messages_for_save
         if current_conv_id and save_msgs:
             # 优先读取文件中的标题（可能已被重命名）
@@ -926,6 +952,7 @@ async def get_status():
 
 # ===== 启动 =====
 if __name__ == "__main__":
+    import time
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
     print(f"  ╔══════════════════════════════════════════╗")
@@ -937,4 +964,28 @@ if __name__ == "__main__":
     print(f"  [*] 特点: 实时流式、思考可视化、工具调用追踪")
     print(f"  [*] Ctrl+C 停止服务\n")
 
-    uvicorn.run(app, host="127.0.0.1", port=5002, log_level="warning")
+    # 端口重试机制：如果端口被占用，等待 2 秒后重试（最多 5 次）
+    # 解决：旧进程崩溃后端口尚未释放，NSSM 立即重启新进程导致绑定失败
+    max_retries = 5
+    retry_delay = 2
+    last_error = None
+
+    for attempt in range(1, max_retries + 1):
+        try:
+            uvicorn.run(app, host="127.0.0.1", port=5002, log_level="warning")
+            break  # 正常启动，退出重试循环
+        except Exception as e:
+            error_text = str(e)
+            last_error = e
+            # 仅对端口占用错误进行重试
+            if "10048" in error_text or "address already in use" in error_text.lower():
+                print(f"  [WARN] 端口 5002 被占用，{retry_delay}秒后重试... (尝试 {attempt}/{max_retries})")
+                time.sleep(retry_delay)
+            else:
+                # 其他错误直接抛出
+                print(f"  [ERROR] 启动失败: {error_text}")
+                raise
+
+    if last_error:
+        print(f"  [ERROR] 端口 5002 绑定失败，请检查是否有其他进程占用")
+        print(f"  可执行: netstat -ano | findstr :5002 查看占用进程")

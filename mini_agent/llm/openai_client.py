@@ -73,7 +73,15 @@ class OpenAIClient(LLMClientBase):
             params["tools"] = self._convert_tools(tools)
 
         # Use OpenAI SDK's chat.completions.create
-        response = await self.client.chat.completions.create(**params)
+        # NOTE: Added timeout to prevent hanging indefinitely
+        import asyncio
+        try:
+            response = await asyncio.wait_for(
+                self.client.chat.completions.create(**params),
+                timeout=180  # 3 minutes max for a single API call
+            )
+        except asyncio.TimeoutError:
+            raise TimeoutError(f"DeepSeek API request timed out after 180 seconds (model={self.model})")
         # Return full response to access usage info
         return response
 
@@ -262,6 +270,10 @@ class OpenAIClient(LLMClientBase):
                     open_braces = fixed.count('{') - fixed.count('}')
                     for _ in range(max(0, open_braces)):
                         fixed += '}'
+                    # Also fix unclosed arrays at end
+                    open_brackets = fixed.count('[') - fixed.count(']')
+                    for _ in range(max(0, open_brackets)):
+                        fixed += ']'
                     try:
                         arguments = json.loads(fixed)
                         logger.warning("Successfully recovered partial arguments via fixup.")
@@ -271,8 +283,13 @@ class OpenAIClient(LLMClientBase):
                             "Raw: %s...",
                             tool_call.function.name, raw[:200]
                         )
-                        # Use empty dict as fallback
-                        arguments = {}
+                        # If we can't fix the JSON, skip this tool call entirely
+                        # instead of sending empty dict that causes DeepSeek 400 error
+                        logger.warning(
+                            "Skipping tool call '%s' due to unrecoverable truncated JSON.",
+                            tool_call.function.name
+                        )
+                        continue  # Skip this malformed tool call
 
                 tool_calls.append(
                     ToolCall(

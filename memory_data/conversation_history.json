@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-07-18 14:38",
+  "last_updated": "2026-07-19 10:53",
   "user": {
     "name": "万里",
     "nickname": "wanli",
@@ -931,6 +931,352 @@
       "key_points": [
         "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
         "共78条消息，74步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-83",
+      "date": "2026-07-18 15:29",
+      "summary": "完成了中标数据表的多项调整：从Excel重新导入1393条数据，工程分类已写入备注列，前端表格去掉了控制价和备注列，增加了包含系统列，编辑表单和详情框同步更新",
+      "key_points": [
+        "从Excel重新导入1393条中标数据到数据库",
+        "所有记录的工程分类(category)已写入备注(notes)字段",
+        "前端表格去掉了控制价列和备注列",
+        "表格增加了\"包含系统\"列（显示招标范围bid_scope）",
+        "\"分类\"列改名为\"工程分类\"",
+        "编辑表单去掉了控制价和备注输入框",
+        "详情模态框去掉了控制价和备注显示"
+      ]
+    },
+    {
+      "session_id": "session-84",
+      "date": "2026-07-18 15:29",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共121条消息，42步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-85",
+      "date": "2026-07-18 15:39",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共72条消息，69步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-86",
+      "date": "2026-07-18 15:54",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共264条消息，96步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-87",
+      "date": "2026-07-18 16:06",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共152条消息，36步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-88",
+      "date": "2026-07-18 16:58",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共162条消息，5步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-89",
+      "date": "2026-07-18 17:00",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共68条消息，29步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-90",
+      "date": "2026-07-18 17:13",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共116条消息，24步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-91",
+      "date": "2026-07-18 17:15",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共128条消息，6步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-92",
+      "date": "2026-07-18 17:48",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共96条消息，74步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-93",
+      "date": "2026-07-18 18:01",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共154条消息，58步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-94",
+      "date": "2026-07-18 18:07",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共174条消息，10步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-95",
+      "date": "2026-07-18 18:20",
+      "summary": "[Robot] 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+      "key_points": [
+        "用户讨论了: 根据通信（含PIS）项目中标（2015-至今）.xlsx的信息列要求，生成单独的文件，我再手动追加。",
+        "共133条消息，100步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-96",
+      "date": "2026-07-18 18:45",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共43条消息，61步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-97",
+      "date": "2026-07-18 18:55",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共6条消息，45步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-98",
+      "date": "2026-07-18 19:06",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共66条消息，29步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-99",
+      "date": "2026-07-18 19:13",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共139条消息，34步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-100",
+      "date": "2026-07-18 19:22",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共202条消息，31步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-101",
+      "date": "2026-07-18 19:27",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共56条消息，22步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-102",
+      "date": "2026-07-18 19:33",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共56条消息，47步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-103",
+      "date": "2026-07-18 19:38",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共72条消息，8步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-104",
+      "date": "2026-07-18 19:47",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共92条消息，10步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-105",
+      "date": "2026-07-18 20:11",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共22条消息，132步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-106",
+      "date": "2026-07-18 22:01",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共170条消息，71步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-107",
+      "date": "2026-07-18 22:29",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共63条消息，91步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-108",
+      "date": "2026-07-18 22:31",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共90条消息，381步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-109",
+      "date": "2026-07-18 22:47",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共18条消息，18步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-110",
+      "date": "2026-07-18 22:59",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共20条消息，49步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-111",
+      "date": "2026-07-19 09:14",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共22条消息，98步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-112",
+      "date": "2026-07-19 09:34",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共24条消息，47步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-113",
+      "date": "2026-07-19 10:06",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共26条消息，1步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-114",
+      "date": "2026-07-19 10:17",
+      "summary": "修复RailBuddy web服务并确认运行状态",
+      "key_points": [
+        "分析了RailBuddy项目完整代码结构（config.yaml、server.py、database.py、registry.py等）",
+        "确认服务通过 `python -m railbuddy --web --port 5210` 从 E:\\LingMa\\railbuddy 目录启动",
+        "旧进程（PID 21928, 23740, 27404）已强制终止",
+        "重新启动服务后端口5210正常运行，API返回340条中标数据",
+        "web服务认证成功，数据正常返回"
+      ]
+    },
+    {
+      "session_id": "session-115",
+      "date": "2026-07-19 10:17",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共66条消息，132步执行",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-116",
+      "date": "2026-07-19 10:53",
+      "summary": "[Robot] 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+      "key_points": [
+        "用户讨论了: 中标总金额单位万元，目前的合计数字单位为元，请确认修改。",
+        "共33条消息，1步执行",
         "来源: Robot Web Dashboard"
       ]
     }
@@ -2233,6 +2579,29 @@
         "修复5: 内容宽度最小值设为860px，避免宽度计算异常",
         "修复6: 滚动区域更新延迟从10ms改为50ms+100ms双重保障",
         "修复7: 在 open_style_mapping 中增加模板样式为空的检测和提示"
+      ]
+    },
+    {
+      "name": "exmsys 缓存刷新Bug修复(2026-07-19)",
+      "type": "bugfix",
+      "observations": [
+        "将app.py的st_mtime题库缓存检测机制替换为数据库版本号机制",
+        "data_access.py新增QUESTIONS_VERSION_KEY常量、get_questions_version()、_increment_questions_version_in_conn()方法",
+        "data_manager.py新增get_questions_version()公开函数供app.py调用",
+        "save_questions()末尾调用_increment_questions_version_in_conn()递增版本号",
+        "save_draft()/save_question_stats()不影响版本号，答题自动保存不再触发题库刷新",
+        "涉及3个文件修改：data_access.py(+40行)、data_manager.py(+5行)、app.py(替换10行)",
+        "版本号存储在config表的_questions_data_version键中"
+      ]
+    },
+    {
+      "name": "exmsys 缓存机制对比",
+      "type": "analysis",
+      "observations": [
+        "旧方案(st_mtime)：任何对exmsys.db的写入都触发题库缓存清空，包括自动保存和答题统计",
+        "新方案(版本号)：仅在save_questions()被调用时递增版本号，准确区分题库修改和答题数据写入",
+        "版本号在_init_db()中初始化为0，每次保存题库递增1",
+        "get_questions_version()每次读取数据库最新值，确保多进程场景也正确"
       ]
     }
   ],
