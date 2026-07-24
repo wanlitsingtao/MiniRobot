@@ -1876,7 +1876,7 @@ function switchConv(convId) {
     showToast('⏳ 请等待当前对话完成', 'error');
     return;
   }
-  saveCurrentConv(() => {
+  saveCurrentConv(true, () => {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'load_conv', conv_id: convId }));
       showToast('📂 加载会话...');
@@ -1884,7 +1884,9 @@ function switchConv(convId) {
   });
 }
 
-function saveCurrentConv(callback) {
+function saveCurrentConv(silent, callback) {
+  // silent: true=静默保存（不刷新会话列表，用于切换会话时）
+  if (typeof silent === 'function') { callback = silent; silent = false; }
   if (!currentConvId || !ws || ws.readyState !== WebSocket.OPEN) {
     if (callback) callback();
     return;
@@ -1898,7 +1900,11 @@ function saveCurrentConv(callback) {
     const role = el.dataset.role || 'assistant';
     const bubble = el.querySelector('.msg-bubble');
     if (bubble) {
-      const text = bubble.textContent || '';
+      // 深拷贝气泡DOM，移除复制按钮后再提取文本，避免📋图标被当成内容
+      const clone = bubble.cloneNode(true);
+      const copyBtn = clone.querySelector('.msg-copy-btn');
+      if (copyBtn) copyBtn.remove();
+      const text = clone.textContent || '';
       if (text.trim()) {
         msgs.push({ role: role, content: text });
       }
@@ -1914,6 +1920,7 @@ function saveCurrentConv(callback) {
     conv_id: currentConvId,
     title: currentConvTitle,
     messages: msgs,
+    silent: silent || false,
     created_at: now,
     updated_at: now
   }));
@@ -1925,7 +1932,7 @@ function newChat() {
     showToast('⏳ 请等待当前对话完成', 'error');
     return;
   }
-  saveCurrentConv(() => {
+  saveCurrentConv(true, () => {
     const newId = genId();
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'new_conv', conv_id: newId }));

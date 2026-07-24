@@ -1,6 +1,6 @@
 # Mini-Agent 对话记忆档案
 
-> 最后更新：2026-07-19 10:17
+> 最后更新：2026-07-24 09:00
 > 此文件用于跨会话记忆持久化，新会话启动时应首先加载此文件。
 
 ---
@@ -342,6 +342,96 @@
 - 旧进程（PID 21928, 23740, 27404）已强制终止
 - 重新启动服务后端口5210正常运行，API返回340条中标数据
 - web服务认证成功，数据正常返回
+
+
+### 会话27：修复了不勾选"清除章/节/篇"时，自动编号标题段落被错误处理的问题
+- 2026-07-19 16:04
+- {'key': '验证了勾选和未勾选两种模式下的全部标题段落（第三章、第一部分、第一篇、第一节、第六章、第二节）均正确'}
+
+
+### 会话28：Fixed auto-numbering resolution bug for multi-level placeholders and paragraph counting in heading processing
+- 2026-07-19 16:18
+- Fixed _resolve_auto_numbering_text in doc_converter.py to properly resolve ALL multi-level numbering placeholders (e.g., %1.%2.%3) instead of only %1 and current level
+- Fixed counting loop bug where paragraphs with same numId but different ilvl would not break at the current paragraph, causing paragraphs AFTER the current one to be incorrectly counted
+- Self-tested with test.docx both modes: unchecked (保留章节) shows correct auto-numbering text like '第二节 17号线一期乘客信息系统' and '2.1 适用范围' with no remaining % characters
+- Checked mode (清除章节) correctly removes chapter markers and auto-numbering from all heading paragraphs
+
+
+### 会话29：修复清除章/节/篇功能的完整问题排查与修复
+- 2026-07-19 21:17
+- {'key_points': '修复了清除章/节/篇功能的多个问题：regex模式支持"部分"二字匹配、不勾选时保留章节标记、使用 _resolve_auto_numbering_text 替代直接复制 numPr'}
+- {'key_points': '当前测试结果：勾选时 `第二节 17号线一期乘客信息系统` → `17号线一期乘客信息系统` 正确；不勾选时完整保留 `第二节 17号线一期乘客信息系统`'}
+- {'key_points': '`第六章 图纸（如有）` 勾选时 → `图纸（如有）` 正确；不勾选时完整保留'}
+- {'key_points': '`第三章 合同条款`、`第一部分 合同协议书`、`第一节 15号线乘客信息系统` 均正确处理'}
+- {'key_points': '百分号残留问题已修复'}
+
+
+### 会话30：修复不勾选清除章/节/篇时自动编号被错误解析的问题
+- 2026-07-19 21:24
+- {'key_points': "修复了不勾选'清除章/节/篇'时自动编号被错误解析的问题"}
+- {'key_points': "新增 _is_chapter_style_numbering 方法，仅对章节样式编号（含'第'字）进行解析"}
+- {'key_points': '新增 _get_numbering_lvl_text 方法，获取自动编号的 lvlText 模板'}
+- {'key_points': '不勾选时，普通数字编号（decimal格式）不再被解析添加到文本前'}
+- {'key_points': "'1 .总则' → '.总则'、'2.1 适用范围' → '适用范围'、'1 招标要求' → '招标要求' 等全部修复"}
+- {'key_points': "'第二节 17号线一期乘客信息系统' 等章节标记在不勾选时正确保留"}
+
+
+### 会话31：Fixed heading numbering cleaning issues in document converter - residual artifacts and spacing variants
+- 2026-07-19 21:35
+- Fixed remove_manual_numbering to handle spaces between digits and separators (e.g. '1 .总则' → '总则')
+- Added _clean_residual_numbering_artifacts method to clean stray leading dots/spaces/separators when paragraph has auto-numbering (e.g. '.总则' → '总则', '  概述' → '概述')
+- Updated heading branch in copy_paragraph_with_images to call residual cleaning for both checked and unchecked modes when paragraph has auto-numbering
+- Verified all test cases: unchecked mode preserves chapter markings and cleans manual numbering; checked mode removes chapter markings and cleans all numbering
+- Test results show '总则' instead of '.总则', '概述' instead of ' 概述', '第二节 17号线一期乘客信息系统' preserved in unchecked mode
+
+
+### 会话32：Fixed style mapping dialog layout and disabled state issues for table/image answer dropdowns
+- 2026-07-21 08:51
+- Fixed layout misalignment in Step 4 (table/image fallback) of StyleMappingDialog by switching from pack to grid layout with 7 consistent-width columns
+- Removed redundant '图片' header label that was causing visual confusion
+- Header labels now properly align with corresponding combos below them
+- Verified that when '插入应答句' checkbox is unchecked (do_answer=0), table_style_combo2 and image_style_combo2 are properly disabled
+- Verified _collect_tbl_img_config() excludes answer_style keys from config when do_answer=0, preventing them from taking effect during conversion
+- Tested all state transitions (do_answer toggle, enable_table_style toggle) - all working correctly
+
+
+### 会话33：修复了列表段落判断中标题段落被误判为列表段落的问题
+- 2026-07-22 19:59
+- 问题1: 样式为标题1的'招标要求'段落(有numId=6)被错误识别为列表段落，因为代码只在没有pStyle时才检查标题，而标题1段落有pStyle='1'且有编号，_elem_has_numbering返回True导致误判。修复: 在第2484行，先检查is_heading_paragraph，如果是标题段落则不视为列表段落。
+- 问题2: '特别提示'段落(numId=0)在非列表段落分支(第2588行)也被应用了list_style样式BN_列表项目符号，因为条件child_numPr is not None没有排除numId=0。修复: 在第2588行增加and _is_list_para条件，确保只有被判断为列表段落的才会应用list_style样式。
+- 核心修复有两处: 1) 第2484行: 标题段落不视为列表段落; 2) 第2588行: 非列表段落分支中只有_is_list_para为True时才应用list_style样式。
+
+
+### 会话34：完成里程数据抓取与统计分析功能验证，确认三任务已完成
+- 2026-07-22 21:40
+- 里程统计页面已有「📊 触发统计分析」按钮（调用 POST /api/mileage-pool/compute-stats）和「🌐 重新从网上抓取里程数据」按钮（调用 POST /api/fetch-mileage）
+- MOT爬虫正常工作，2026年7月成功抓取12个月全国城轨里程数据写入里程池（最新数据：54城/346线/11,848.8km）
+- 里程池→统计分析链路完整：里程池(389条)→compute-stats→transit_mileage→年度趋势图显示2026年11848.8km数据
+- Wikipedia爬虫因国内网络不可达无法使用
+- 系统通过Windows服务（RailBuddyWeb）管理，需用sc.exe stop/start或nssm管理服务启停
+- Web服务端口5210运行正常，里程数据已实时更新到趋势图表和统计页面
+
+
+### 会话35：修复了Robot Dashboard会话保存Bug - 双重push导致消息结构混乱和历史会话丢失
+- 2026-07-22 22:44
+- 分析了Robot刷新后历史对话丢失、格式混乱的问题
+- 定位根因：前端index.html第1940行merged.push重复两次，导致每条消息被保存两次，破坏了user-assistant交替结构
+- 修复index.html第1940行：移除重复的merged.push调用
+- 修复了两个已损坏的会话文件：conv_mrfxhdhj_hiyl.json（合并连续12个assistant消息）和conv_mrls22jj_ungr.json（合并连续24个user消息）
+- 当前服务以NSSM服务模式运行（PID 6448），需管理员权限重启服务使修复生效
+- 由于当前终端无管理员权限，修改已写入文件，可手动以管理员权限运行 start-robot.bat 或 manage-service.bat 重启
+
+
+### 会话36：Migrated desktop doc_converter features to web version - enhanced list paragraph detection, OLE text preservation, hyperlink text support
+- 2026-07-24 09:00
+- Updated convert_styles() in web doc_converter.py with list/heading detection logic (is_heading_by_outline, _detect_numbering_format for numbered paragraphs) matching desktop version
+- Updated _convert_styles_in_memory() with same list/heading detection for in-memory pipeline
+- Enhanced OLE/VML handling in copy_paragraph_with_images - now preserves text at original positions with [OLE对象，请手动复制] placeholders instead of generic placeholder
+- Added hyperlink (w:hyperlink) text support in heading paragraphs using source_para.text for complete text extraction
+- Enhanced list paragraph text handling for both 'style' and 'bullet' modes with hyperlink-aware text extraction
+- Normal paragraph text now properly handles hyperlinks with source_para.text fallback
+- All 79 methods preserved, syntax verified, functional imports validated
+- Web app.py still needs UI/config additions for: remove_chapter_label, list_method, list_style, list_answer_method, list_answer_style, list_answer_bullet, answer_source_style, answer_copy_style, table_answer_style
 
 ---
 

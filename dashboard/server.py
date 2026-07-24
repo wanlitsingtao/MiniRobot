@@ -379,16 +379,20 @@ async def websocket_chat(ws: WebSocket):
                             if content.startswith("[Assistant Execution Summary]"):
                                 continue
                             if m.role == "user":
+                                # 如果已经有缓存的 user 消息且当前 user 与上一个不同，先保存
+                                if current_user is not None:
+                                    msgs.append({"role": "user", "content": current_user})
+                                current_user = content
+                            elif m.role == "assistant":
                                 if current_user is not None:
                                     msgs.append({"role": "user", "content": current_user})
                                     current_user = None
-                                current_user = content
-                            elif m.role == "assistant":
+                                # 【修复】即使 assistant 内容为空（只有 tool calls），也必须添加占位消息
+                                # 之前跳过空 assistant 消息会导致 user 消息连续堆积，破坏 user-assistant 交替结构
                                 if content.strip():
-                                    if current_user is not None:
-                                        msgs.append({"role": "user", "content": current_user})
-                                        current_user = None
-                                    msgs.append({"role": "assistant", "content": content})
+                                    msgs.append({"role": "assistant", "content": content.strip()})
+                                else:
+                                    msgs.append({"role": "assistant", "content": "（工具调用）"})
                         if current_user is not None:
                             msgs.append({"role": "user", "content": current_user})
                     
@@ -423,11 +427,12 @@ async def websocket_chat(ws: WebSocket):
                     })
                     conv_messages_for_save = msgs
                     conv_title_for_save = title
-                    # 发送更新后的会话列表
-                    await ws.send_text(json.dumps({
-                        "type": "conv_list",
-                        "conversations": list_conversations()
-                    }))
+                    # 非静默保存时才刷新会话列表（切换会话时 silent=true，避免列表跳动）
+                    if not msg_data.get("silent"):
+                        await ws.send_text(json.dumps({
+                            "type": "conv_list",
+                            "conversations": list_conversations()
+                        }))
 
             elif msg_type == "delete_conv":
                 """删除会话"""
@@ -511,15 +516,20 @@ async def websocket_chat(ws: WebSocket):
                 if content.startswith("[Assistant Execution Summary]"):
                     continue
                 if m.role == "user":
+                    # 如果已经有缓存的 user 消息且当前 user 与上一个不同，先保存
                     if current_user is not None:
                         latest_msgs.append({"role": "user", "content": current_user})
                     current_user = content
                 elif m.role == "assistant":
+                    # 【修复】即使 assistant 内容为空（只有 tool calls），也必须添加占位消息
+                    # 之前跳过空 assistant 消息会导致 user 消息连续堆积，破坏 user-assistant 交替结构
+                    if current_user is not None:
+                        latest_msgs.append({"role": "user", "content": current_user})
+                        current_user = None
                     if content.strip():
-                        if current_user is not None:
-                            latest_msgs.append({"role": "user", "content": current_user})
-                            current_user = None
-                        latest_msgs.append({"role": "assistant", "content": content})
+                        latest_msgs.append({"role": "assistant", "content": content.strip()})
+                    else:
+                        latest_msgs.append({"role": "assistant", "content": "（工具调用）"})
             if current_user is not None:
                 latest_msgs.append({"role": "user", "content": current_user})
         save_msgs = latest_msgs or conv_messages_for_save
