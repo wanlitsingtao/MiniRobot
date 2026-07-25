@@ -1,6 +1,6 @@
 # Mini-Agent 对话记忆档案
 
-> 最后更新：2026-07-24 09:00
+> 最后更新：2026-07-24 15:56
 > 此文件用于跨会话记忆持久化，新会话启动时应首先加载此文件。
 
 ---
@@ -432,6 +432,16 @@
 - Normal paragraph text now properly handles hyperlinks with source_para.text fallback
 - All 79 methods preserved, syntax verified, functional imports validated
 - Web app.py still needs UI/config additions for: remove_chapter_label, list_method, list_style, list_answer_method, list_answer_style, list_answer_bullet, answer_source_style, answer_copy_style, table_answer_style
+
+
+### 会话37：修复了桌面版样式映射对话框配置不持久化的问题
+- 2026-07-24 15:56
+- 修复了桌面版(desk/doc_converter_gui.py)样式映射对话框配置不持久化的问题
+- Bug: 重新打开样式映射对话框时，配置还原为默认值
+- 根因: open_style_mapping 方法中，清除章节标签配置(current_remove_chapter_label)始终从 default_config 加载，未检查文件级配置；所有配置的加载顺序也未正确处理文件级优先
+- 修复: 重构了配置加载逻辑，优先从 file_style_maps[target_file] 加载文件级配置，仅当缺失时才回退到 default_config
+- 验证: Python语法检查通过
+- Web版(components/dialogs/style_mapping.py)的配置加载逻辑已正确处理文件级优先，无需修改
 
 ---
 

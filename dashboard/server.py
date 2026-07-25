@@ -60,6 +60,53 @@ def save_conversation(conv_id: str, data: dict):
     filepath = CONVERSATIONS_DIR / f"{safe_id}.json"
     filepath.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
+def _extract_clean_messages(agent) -> list:
+    """从 agent.messages 提取干净的 user/assistant 交替消息列表
+    
+    这是保存会话的权威数据源。跳过 system、tool 和摘要消息，
+    确保 user 和 assistant 严格交替，不会出现连续 user 或连续 assistant。
+    """
+    msgs = []
+    pending_user = None
+    
+    for m in agent.messages:
+        content = m.content or ""
+        
+        # 跳过系统消息
+        if m.role == "system":
+            continue
+        # 跳过工具消息（中间过程，不是对话内容）
+        if m.role == "tool":
+            continue
+        # 跳过自动生成的摘要
+        if content.startswith("[Assistant Execution Summary]"):
+            continue
+        
+        if m.role == "user":
+            # 累积 user 消息（允许连续的 user 被合并）
+            if pending_user is not None:
+                # 如果之前的 user 未配对且有新 user，先保存旧的
+                # 这种情况理论上不应出现，但做防御性处理
+                msgs.append({"role": "user", "content": pending_user})
+            pending_user = content
+            
+        elif m.role == "assistant":
+            # 先保存配对的 user 消息
+            if pending_user is not None:
+                msgs.append({"role": "user", "content": pending_user})
+                pending_user = None
+            # 保存 assistant 消息（即使内容为空也占位，保持交替结构）
+            if content.strip():
+                msgs.append({"role": "assistant", "content": content.strip()})
+            else:
+                msgs.append({"role": "assistant", "content": "（工具调用）"})
+    
+    # 处理末尾未配对的 user 消息（极少情况，但做防御）
+    if pending_user is not None:
+        msgs.append({"role": "user", "content": pending_user})
+    
+    return msgs
+
 def load_conversation(conv_id: str) -> dict:
     """从 JSON 文件加载会话"""
     safe_id = _sanitize_id(conv_id)
@@ -368,33 +415,13 @@ async def websocket_chat(ws: WebSocket):
                 """手动保存当前会话"""
                 conv_id = msg_data.get("conv_id", "")
                 if conv_id and conv_id == current_conv_id:
-                    # 优先使用前端从 DOM 提取的消息（刷新后 agent.messages 为空）
-                    msgs = msg_data.get("messages")
-                    if msgs is None:
-                        # 降级方案：从 agent 提取消息，按 user → assistant 交替配对排列
-                        msgs = []
-                        current_user = None
-                        for m in agent.messages:
-                            content = m.content or ""
-                            if content.startswith("[Assistant Execution Summary]"):
-                                continue
-                            if m.role == "user":
-                                # 如果已经有缓存的 user 消息且当前 user 与上一个不同，先保存
-                                if current_user is not None:
-                                    msgs.append({"role": "user", "content": current_user})
-                                current_user = content
-                            elif m.role == "assistant":
-                                if current_user is not None:
-                                    msgs.append({"role": "user", "content": current_user})
-                                    current_user = None
-                                # 【修复】即使 assistant 内容为空（只有 tool calls），也必须添加占位消息
-                                # 之前跳过空 assistant 消息会导致 user 消息连续堆积，破坏 user-assistant 交替结构
-                                if content.strip():
-                                    msgs.append({"role": "assistant", "content": content.strip()})
-                                else:
-                                    msgs.append({"role": "assistant", "content": "（工具调用）"})
-                        if current_user is not None:
-                            msgs.append({"role": "user", "content": current_user})
+                    # 【修复】优先使用 agent.messages（权威数据源），确保 user/assistant 严格交替
+                    # 前端 DOM 提取的数据不可靠（可能丢失消息、顺序错乱），仅作为降级方案
+                    if agent.messages and len(agent.messages) > 1:
+                        msgs = _extract_clean_messages(agent)
+                    else:
+                        # 降级方案：agent 无消息时（如页面刷新后），使用前端传来的消息
+                        msgs = msg_data.get("messages") or []
                     
                     # 标题优先级：
                     # 1. 前端传来的 title（最直接）
@@ -618,6 +645,25 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
     # LLM 调用超时时间（秒），超过此时间没有响应则认为 LLM 卡住
     LLM_TIMEOUT = 120
 
+    def _auto_save():
+        """每次对话完成后自动持久化会话数据（从 agent.messages 提取）"""
+        if not conv_id:
+            return
+        try:
+            msgs = _extract_clean_messages(agent)
+            if not msgs:
+                return
+            title = msgs[0]["content"][:50] if msgs else "未命名会话"
+            save_conversation(conv_id, {
+                "title": title,
+                "messages": msgs,
+                "message_count": len(msgs),
+                "updated_at": "",
+            })
+            print(f"[SAVE] 会话已自动保存: {conv_id} ({len(msgs)}条消息)")
+        except Exception as e:
+            print(f"[WARN] 自动保存失败: {e}")
+
     while step < max_steps:
         step += 1
 
@@ -635,6 +681,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 }))
             except Exception:
                 pass
+            _auto_save()
             return
 
         # 检查并摘要消息历史，防止上下文超长
@@ -670,6 +717,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 }))
             except Exception:
                 pass
+            _auto_save()
             return
         except Exception as e:
             error_msg = f"LLM 调用失败: {str(e)}"
@@ -684,6 +732,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 }))
             except Exception:
                 pass
+            _auto_save()
             return
 
         # 累计 token
@@ -750,6 +799,9 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
             except Exception as e:
                 print(f"[WARN] 同步记忆失败: {e}")
 
+            # 【核心】后端自动保存会话 — 每次回复完成立即持久化
+            _auto_save()
+
             return
 
         # ---- 有 tool_calls：本轮是中间步骤 ----
@@ -805,6 +857,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                     }))
                 except Exception:
                     pass
+                _auto_save()
                 return
 
             func_name = tool_call.function.name
@@ -880,6 +933,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
         }))
     except Exception:
         pass
+    _auto_save()
 
 
 # ===== 文件上传 =====

@@ -2113,6 +2113,26 @@ function copyMsgContent(btn) {
 }
 
 let interimMsgEl = null;  // 中间文本消息元素（在消息流中）
+let thinkingIndicatorEl = null;  // 思考指示器元素
+
+function showThinkingIndicator() {
+  // 在消息流底部显示可见的"思考中"动画指示器
+  if (thinkingIndicatorEl && document.body.contains(thinkingIndicatorEl)) return;
+  removeThinkingIndicator(); // 先清理旧的
+  const div = document.createElement('div');
+  div.className = 'message assistant thinking-indicator';
+  div.innerHTML = '<div class="msg-avatar">🤖</div><div class="msg-body"><div class="msg-bubble thinking-bubble"><span class="thinking-dot">.</span><span class="thinking-dot">.</span><span class="thinking-dot">.</span> 正在思考...</div></div>';
+  messagesEl.appendChild(div);
+  thinkingIndicatorEl = div;
+  scrollToBottom();
+}
+
+function removeThinkingIndicator() {
+  if (thinkingIndicatorEl && document.body.contains(thinkingIndicatorEl)) {
+    thinkingIndicatorEl.remove();
+    thinkingIndicatorEl = null;
+  }
+}
 
 function showInterimText(text) {
   setStatus('busy', '处理中...');
@@ -2237,7 +2257,22 @@ function ensureFinalAnswer() {
 function updateFinalAnswer(text) {
   const el = ensureFinalAnswer();
   const bubble = el.querySelector('.msg-bubble');
-  if (bubble) bubble.innerHTML = formatContent(text);
+  if (bubble) {
+    // 保留复制按钮，只更新内容
+    const copyBtn = bubble.querySelector('.msg-copy-btn');
+    bubble.innerHTML = formatContent(text);
+    // 重新追加复制按钮
+    if (copyBtn) {
+      bubble.appendChild(copyBtn);
+    } else {
+      const btn = document.createElement('button');
+      btn.className = 'msg-copy-btn';
+      btn.onclick = function() { copyMsgContent(this); };
+      btn.title = '复制内容';
+      btn.textContent = '📋';
+      bubble.appendChild(btn);
+    }
+  }
   scrollToBottom();
 }
 
@@ -2289,6 +2324,10 @@ function handleWSMessage(data) {
       if (data.tools) {
         modelInfo.textContent = '🔧 ' + (data.tool_count || data.tools.length) + ' 工具已加载';
         modelBadge.textContent = '⚡ 就绪';
+      }
+      // 收到处理状态时，在消息流中显示可见的思考指示器（避免用户等待时界面无反应）
+      if (data.content && data.content.includes('处理')) {
+        showThinkingIndicator();
       }
       break;
 
@@ -2361,6 +2400,7 @@ function handleWSMessage(data) {
     case 'interim_text':
       isProcessing = true;
       setStatus('busy', '处理中...');
+      removeThinkingIndicator();
       // 在消息流中实时显示中间处理文本
       showInterimText(data.content);
       break;
@@ -2368,6 +2408,7 @@ function handleWSMessage(data) {
     case 'tool_calls_batch':
       isProcessing = true;
       setStatus('busy', '🔧 执行工具...');
+      removeThinkingIndicator();
       showStepProgress(data.step, data.tools);
       break;
 
@@ -2387,6 +2428,7 @@ function handleWSMessage(data) {
     case 'final_answer':
       isProcessing = true;
       setStatus('busy', '✍️ 生成回答...');
+      removeThinkingIndicator();
       console.log('[DEBUG] final_answer received, length:', data.content?.length);
       updateFinalAnswer(data.content);
       break;
@@ -2399,6 +2441,8 @@ function handleWSMessage(data) {
       document.getElementById('btnAttach').disabled = false;
       document.getElementById('btnStop').style.display = 'none';
       inputEl.focus();
+      // 0. 移除思考指示器
+      removeThinkingIndicator();
       // 1. 移除残留的步骤面板（直接消失）
       removeCurrentStepPanel();
       // 2. 确保最终答案可见并滚动到视图
@@ -2418,11 +2462,12 @@ function handleWSMessage(data) {
       interimMsgEl = null;
       // 4. 滚动到底部
       setTimeout(() => { scrollToBottom(); }, 100);
-      // 5. 异步保存会话（不阻塞 UI）
-      setTimeout(() => { saveCurrentConv(); }, 200);
+      // 5. 后端已在 _auto_save() 中自动保存，前端不再重复保存
+      //    避免前端 DOM 提取的不完整数据覆盖后端正确数据
       break;
 
     case 'error':
+      removeThinkingIndicator();
       addMessage('assistant', '❌ ' + (data.content || '未知错误'));
       isProcessing = false;
       setStatus('online', '已连接');
