@@ -60,11 +60,16 @@ def save_conversation(conv_id: str, data: dict):
     filepath = CONVERSATIONS_DIR / f"{safe_id}.json"
     filepath.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-def _extract_clean_messages(agent) -> list:
+def _extract_clean_messages(agent, final_answer: str = None) -> list:
     """从 agent.messages 提取干净的 user/assistant 交替消息列表
     
     这是保存会话的权威数据源。跳过 system、tool 和摘要消息，
     确保 user 和 assistant 严格交替，不会出现连续 user 或连续 assistant。
+    
+    Args:
+        agent: Agent 实例
+        final_answer: 最终答案内容。如果提供，用它替代所有中间 assistant 消息，
+                      确保保存的是用户实际看到的最终答案，而非中间思考碎片。
     """
     msgs = []
     pending_user = None
@@ -85,12 +90,14 @@ def _extract_clean_messages(agent) -> list:
         if m.role == "user":
             # 累积 user 消息（允许连续的 user 被合并）
             if pending_user is not None:
-                # 如果之前的 user 未配对且有新 user，先保存旧的
-                # 这种情况理论上不应出现，但做防御性处理
                 msgs.append({"role": "user", "content": pending_user})
             pending_user = content
             
         elif m.role == "assistant":
+            # 有 final_answer 时，跳过所有中间 assistant 消息
+            # 只保留 user 消息，最后统一追加 final_answer
+            if final_answer:
+                continue
             # 先保存配对的 user 消息
             if pending_user is not None:
                 msgs.append({"role": "user", "content": pending_user})
@@ -104,6 +111,11 @@ def _extract_clean_messages(agent) -> list:
     # 处理末尾未配对的 user 消息（极少情况，但做防御）
     if pending_user is not None:
         msgs.append({"role": "user", "content": pending_user})
+        pending_user = None
+    
+    # 如果有最终答案，追加到最后一条 user 后面
+    if final_answer and final_answer.strip():
+        msgs.append({"role": "assistant", "content": final_answer.strip()})
     
     return msgs
 
@@ -646,11 +658,14 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
     LLM_TIMEOUT = 120
 
     def _auto_save():
-        """每次对话完成后自动持久化会话数据（从 agent.messages 提取）"""
+        """每次对话完成后自动持久化会话数据"""
         if not conv_id:
             return
         try:
-            msgs = _extract_clean_messages(agent)
+            # 使用 all_final_content（用户实际看到的最终答案）作为 assistant 回复，
+            # 跳过 agent.messages 中的中间思考碎片
+            final = all_final_content.strip() if all_final_content else None
+            msgs = _extract_clean_messages(agent, final_answer=final)
             if not msgs:
                 return
             title = msgs[0]["content"][:50] if msgs else "未命名会话"
