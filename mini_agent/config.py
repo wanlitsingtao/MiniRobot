@@ -35,6 +35,7 @@ class AgentConfig(BaseModel):
     max_steps: int = 1000
     workspace_dir: str = "./workspace"
     system_prompt_path: str = "system_prompt.md"
+    llm_timeout: int = 120  # LLM 调用超时（秒），超过此时间无响应则终止
 
 
 class MCPConfig(BaseModel):
@@ -133,6 +134,7 @@ class Config(BaseModel):
             max_steps=data.get("max_steps", 1000),
             workspace_dir=data.get("workspace_dir", "./workspace"),
             system_prompt_path=data.get("system_prompt_path", "system_prompt.md"),
+            llm_timeout=data.get("llm_timeout", 120),
         )
 
         # Parse tools configuration

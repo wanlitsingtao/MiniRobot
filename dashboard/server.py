@@ -27,8 +27,8 @@ from mini_agent.tools.file_tools import EditTool, ReadTool, WriteTool
 from mini_agent.tools.note_tool import SessionNoteTool
 from mini_agent.tools.mcp_loader import load_mcp_tools_async
 from mini_agent.tools.skill_tool import create_skill_tools
-from mini_agent.tools.memory_loader import load_memory, save_conversation_summary
-from mini_agent.tools.save_memory_tool import SaveConversationSummaryTool, UpdateMemoryEntityTool
+from mini_agent.tools.memory_loader import save_conversation_summary
+# from mini_agent.tools.save_memory_tool import SaveConversationSummaryTool, UpdateMemoryEntityTool  # Robot 不使用
 
 # ===== 配置 =====
 config = Config.load()
@@ -64,7 +64,10 @@ def _extract_clean_messages(agent, final_answer: str = None) -> list:
     """从 agent.messages 提取干净的 user/assistant 交替消息列表
     
     这是保存会话的权威数据源。跳过 system、tool 和摘要消息，
-    确保 user 和 assistant 严格交替，不会出现连续 user 或连续 assistant。
+    确保 user 和 assistant 严格交替。
+    
+    连续多个 assistant 消息只保留最后一条有实质内容的（结论），
+    跳过中间的 "（工具调用）" 占位和碎片化输出。
     
     Args:
         agent: Agent 实例
@@ -73,6 +76,21 @@ def _extract_clean_messages(agent, final_answer: str = None) -> list:
     """
     msgs = []
     pending_user = None
+    pending_assistants = []  # 收集连续的 assistant 消息
+    
+    def _flush_assistants():
+        """折叠连续的 assistant 消息，只保留最后一条有实质内容的"""
+        nonlocal pending_assistants
+        if pending_assistants:
+            # 从后往前找第一条有实质内容的消息（跳过 "（工具调用）"）
+            for content in reversed(pending_assistants):
+                stripped = content.strip() if content else ""
+                if stripped and stripped != "（工具调用）":
+                    msgs.append({"role": "assistant", "content": stripped})
+                    pending_assistants = []
+                    return
+            # 全是工具调用，不保存任何 assistant（user 消息也跳过，保持简洁）
+            pending_assistants = []
     
     for m in agent.messages:
         content = m.content or ""
@@ -88,34 +106,31 @@ def _extract_clean_messages(agent, final_answer: str = None) -> list:
             continue
         
         if m.role == "user":
-            # 累积 user 消息（允许连续的 user 被合并）
+            # 遇到 user 消息前，先处理累积的 assistant 消息
+            _flush_assistants()
+            
             if pending_user is not None:
                 msgs.append({"role": "user", "content": pending_user})
             pending_user = content
             
         elif m.role == "assistant":
-            # 有 final_answer 时，跳过所有中间 assistant 消息
-            # 只保留 user 消息，最后统一追加 final_answer
-            if final_answer:
-                continue
-            # 先保存配对的 user 消息
+            # 正常收集 assistant 消息（不再因 final_answer 跳过全部历史消息）
             if pending_user is not None:
                 msgs.append({"role": "user", "content": pending_user})
                 pending_user = None
-            # 保存 assistant 消息（即使内容为空也占位，保持交替结构）
-            if content.strip():
-                msgs.append({"role": "assistant", "content": content.strip()})
-            else:
-                msgs.append({"role": "assistant", "content": "（工具调用）"})
+            pending_assistants.append(content)
     
-    # 处理末尾未配对的 user 消息（极少情况，但做防御）
+    # 处理末尾未配对的 user 消息
     if pending_user is not None:
         msgs.append({"role": "user", "content": pending_user})
-        pending_user = None
+    _flush_assistants()
     
-    # 如果有最终答案，追加到最后一条 user 后面
+    # 如果有最终答案，替换最后一条 assistant 消息（而非追加，避免重复）
     if final_answer and final_answer.strip():
-        msgs.append({"role": "assistant", "content": final_answer.strip()})
+        if msgs and msgs[-1]["role"] == "assistant":
+            msgs[-1]["content"] = final_answer.strip()
+        else:
+            msgs.append({"role": "assistant", "content": final_answer.strip()})
     
     return msgs
 
@@ -158,6 +173,63 @@ def generate_conv_id() -> str:
     return hashlib.md5(raw.encode()).hexdigest()[:12]
 
 
+def _auto_save_conv(agent, conv_id: str, final_answer: str = None):
+    """自动保存会话 — 多层降级策略确保任何情况下都能持久化
+    
+    从 run_agent_stream 闭包中提取为独立函数，使得 WebSocket 异常路径也能调用。
+    
+    降级层级：
+    1. 优先用 final_answer（用户看到的最终答案）
+    2. 如为空，回退到保留所有 assistant 消息（不传 final_answer）
+    3. 如仍为空，至少保留 user 消息
+    4. 完全为空则创建占位
+    """
+    if not conv_id:
+        return
+    try:
+        final = final_answer.strip() if final_answer else None
+        msgs = _extract_clean_messages(agent, final_answer=final)
+        
+        # 降级策略 1：如果提取为空（异常/中断路径），不传 final_answer 保留所有
+        if not msgs:
+            msgs = _extract_clean_messages(agent)
+        
+        # 降级策略 2：如果仍为空，至少保存所有 user 消息
+        if not msgs:
+            for m in agent.messages:
+                if m.role == "user" and m.content and m.content.strip():
+                    msgs.append({"role": "user", "content": m.content.strip()})
+        
+        # 降级策略 3：完全为空，创建占位
+        if not msgs:
+            msgs = [{"role": "user", "content": "(空会话)"}]
+        
+        existing = load_conversation(conv_id)
+        # 优先保留已有标题（可能已被重命名）
+        if existing and existing.get("title") and existing["title"] != "未命名会话":
+            title = existing["title"]
+        else:
+            title = msgs[0]["content"][:50] if msgs else "未命名会话"
+        data = {
+            "title": title,
+            "messages": msgs,
+            "message_count": len(msgs),
+            "updated_at": "",
+        }
+        # 保留已有的 created_at（如果存在）
+        if existing and existing.get("created_at"):
+            data["created_at"] = existing["created_at"]
+        
+        save_conversation(conv_id, data)
+        import sys as _sys
+        _sys.stderr.write(f"[SAVE] 会话已自动保存: {conv_id} ({len(msgs)}条消息)\n")
+        _sys.stderr.flush()
+    except Exception as e:
+        import sys as _sys
+        _sys.stderr.write(f"[WARN] 自动保存失败: {e}\n")
+        _sys.stderr.flush()
+
+
 # ===== Agent 初始化 =====
 async def init_agent_for_ws():
     """初始化 Agent 实例（WebSocket 用）"""
@@ -179,9 +251,9 @@ async def init_agent_for_ws():
     if config.tools.enable_note:
         tools.append(SessionNoteTool())
 
-    # 记忆工具
-    tools.append(SaveConversationSummaryTool())
-    tools.append(UpdateMemoryEntityTool())
+    # 记忆工具 — Robot 不注入，每个会话独立
+    # SaveConversationSummaryTool 和 UpdateMemoryEntityTool 仅 CLI 端使用
+    pass
 
     # 技能工具
     if config.tools.enable_skills:
@@ -206,19 +278,10 @@ async def init_agent_for_ws():
     system_prompt_path = BASE_DIR / "mini_agent" / "config" / "system_prompt.md"
     system_prompt = system_prompt_path.read_text(encoding="utf-8") if system_prompt_path.exists() else "You are Mini-Agent."
 
-    # ===== 注入跨会话记忆 =====
-    memory_text = load_memory(str(BASE_DIR))
-    if memory_text:
-        memory_block = f"""
-## 跨会话记忆（历史对话记录）
-
-{memory_text}
-
-"""
-        if "## Workspace Context" in system_prompt:
-            system_prompt = system_prompt.replace("## Workspace Context", memory_block + "\n## Workspace Context")
-        else:
-            system_prompt += memory_block
+    # ===== Robot 不注入跨会话记忆 =====
+    # Robot 每个会话独立运行，只聚焦当前会话场景
+    # 跨会话记忆只供 CLI 端使用（CLI 端通过 cli.py 注入）
+    # 但保留 _sync_robot_memory 写入功能，确保 CLI 端能看到 Robot 的对话摘要
 
     # 创建 LLM 客户端
     # 注意：config.llm.retry 是 Pydantic 配置模型 (mini_agent.config.RetryConfig)
@@ -477,6 +540,13 @@ async def websocket_chat(ws: WebSocket):
                 """删除会话"""
                 conv_id = msg_data.get("conv_id", "")
                 delete_conversation_file(conv_id)
+                # 【修复】如果删除的是当前会话，清除服务端状态
+                # 否则 _auto_save_conv 会在断开/异常时用旧 ID 重建文件
+                if conv_id == current_conv_id:
+                    current_conv_id = ""
+                    current_conv_title = ""
+                    conv_messages_for_save = []
+                    conv_title_for_save = ""
                 await ws.send_text(json.dumps({
                     "type": "conv_list",
                     "conversations": list_conversations()
@@ -522,6 +592,19 @@ async def websocket_chat(ws: WebSocket):
                 # 清空对话历史
                 agent.messages = [agent.messages[0]] if agent.messages else []
                 agent._final_answer_msg_index = None
+                # 同时清空会话保存文件
+                if current_conv_id:
+                    conv_messages_for_save = []
+                    save_conversation(current_conv_id, {
+                        "title": current_conv_title or "未命名会话",
+                        "messages": [],
+                        "message_count": 0,
+                        "updated_at": "",
+                    })
+                    await ws.send_text(json.dumps({
+                        "type": "conv_list",
+                        "conversations": list_conversations()
+                    }))
                 await ws.send_text(json.dumps({
                     "type": "cleared",
                     "content": "✅ 对话历史已清空"
@@ -543,47 +626,13 @@ async def websocket_chat(ws: WebSocket):
 
     except WebSocketDisconnect:
         print(f"[WS] 客户端 {session_id} 断开连接")
-        # 断开时自动保存：优先从文件中获取已有标题（保留重命名结果）
-        # 如果有 agent 消息，从 agent 拉取最新消息；否则用缓存的 conv_messages_for_save
-        latest_msgs = None
-        if hasattr(agent, 'messages') and agent.messages:
-            # 按 user → assistant 交替配对排列
-            latest_msgs = []
-            current_user = None
-            for m in agent.messages:
-                content = m.content or ""
-                if content.startswith("[Assistant Execution Summary]"):
-                    continue
-                if m.role == "user":
-                    # 如果已经有缓存的 user 消息且当前 user 与上一个不同，先保存
-                    if current_user is not None:
-                        latest_msgs.append({"role": "user", "content": current_user})
-                    current_user = content
-                elif m.role == "assistant":
-                    # 【修复】即使 assistant 内容为空（只有 tool calls），也必须添加占位消息
-                    # 之前跳过空 assistant 消息会导致 user 消息连续堆积，破坏 user-assistant 交替结构
-                    if current_user is not None:
-                        latest_msgs.append({"role": "user", "content": current_user})
-                        current_user = None
-                    if content.strip():
-                        latest_msgs.append({"role": "assistant", "content": content.strip()})
-                    else:
-                        latest_msgs.append({"role": "assistant", "content": "（工具调用）"})
-            if current_user is not None:
-                latest_msgs.append({"role": "user", "content": current_user})
-        save_msgs = latest_msgs or conv_messages_for_save
-        if current_conv_id and save_msgs:
-            # 优先读取文件中的标题（可能已被重命名）
-            existing = load_conversation(current_conv_id)
-            file_title = existing.get("title") if existing else None
-            save_title = file_title or conv_title_for_save or (save_msgs[0]["content"][:50] if save_msgs else "未命名会话")
-            save_conversation(current_conv_id, {
-                "title": save_title,
-                "messages": save_msgs,
-                "message_count": len(save_msgs),
-                "updated_at": "",
-            })
+        # 断开时自动保存：使用统一的持久化函数
+        if current_conv_id:
+            _auto_save_conv(agent, current_conv_id)
     except Exception as e:
+        # 未预期的异常也要保存
+        if current_conv_id:
+            _auto_save_conv(agent, current_conv_id)
         try:
             await ws.send_text(json.dumps({
                 "type": "error",
@@ -595,14 +644,16 @@ async def websocket_chat(ws: WebSocket):
         await sessions.cleanup(session_id)
 
 
-def _sync_robot_memory(agent, user_text: str, step_count: int):
+def _sync_robot_memory(agent, user_text: str, step_count: int, final_answer: str = ""):
     """同步 Robot 端对话摘要到 memory_data/conversation_history.json
 
     Args:
         agent: Agent 实例（包含消息历史）
         user_text: 本轮用户消息文本
         step_count: 执行步数
+        final_answer: AI 最终回复内容（用于提取实际完成的工作）
     """
+    import re as _re
     msg_count = len(agent.messages)
     if msg_count < 2:
         return
@@ -622,6 +673,35 @@ def _sync_robot_memory(agent, user_text: str, step_count: int):
 
     key_points = [f"用户讨论了: {user_topics[0] if user_topics else user_text[:60]}"]
     key_points.append(f"共{msg_count}条消息，{step_count}步执行")
+
+    # 【核心】从 final_answer 中提取实际完成的工作内容
+    accomplishments = []
+    if final_answer and final_answer.strip():
+        fa = final_answer.strip()
+        # 匹配 "修复了/完成了/实现了/解决了/已..." "创建了/添加了/更新了/修改了/重构了..." 等关键完成句
+        patterns = [
+            r'(?:修复了?|完成了?|实现了?|解决了?|已(?:修复|完成|实现|解决))[^。\n]{10,120}',
+            r'(?:创建了?|添加了?|更新了?|修改了?|重构了?|删除了?|优化了?)[^。\n]{10,120}',
+        ]
+        for pat in patterns:
+            for m in _re.findall(pat, fa):
+                if m not in accomplishments:
+                    accomplishments.append(m)
+                if len(accomplishments) >= 5:
+                    break
+            if len(accomplishments) >= 5:
+                break
+
+    if accomplishments:
+        for i, acc in enumerate(accomplishments[:5]):
+            key_points.append(f"完成事项{i+1}: {acc}")
+    elif final_answer and final_answer.strip():
+        # 无结构化匹配时，取 final_answer 前 200 字作为摘要
+        summary = final_answer.strip()[:200].replace('\n', ' ').strip()
+        if len(final_answer.strip()) > 200:
+            summary += "..."
+        key_points.append(f"结果摘要: {summary}")
+
     key_points.append("来源: Robot Web Dashboard")
 
     summary_text = user_topics[0][:80] if user_topics else user_text[:80]
@@ -633,7 +713,8 @@ def _sync_robot_memory(agent, user_text: str, step_count: int):
             "key_points": key_points,
         }
     )
-    print(f"[MEMORY] Robot对话摘要已同步到 memory_data")
+    acc_count = len(accomplishments)
+    print(f"[MEMORY] Robot对话摘要已同步到 memory_data (含{acc_count}项完成事项)")
 
 
 async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asyncio.Event = None):
@@ -651,33 +732,11 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
 
     step = 0
     max_steps = agent.max_steps
-    all_final_content = ""  # 累积最终回复
+    final_answer_content = ""  # 仅保存最终回复（不累加中间步骤的思考碎片）
     final_answer_index = None  # 记录最终答案在 agent.messages 中的索引
 
-    # LLM 调用超时时间（秒），超过此时间没有响应则认为 LLM 卡住
-    LLM_TIMEOUT = 120
-
-    def _auto_save():
-        """每次对话完成后自动持久化会话数据"""
-        if not conv_id:
-            return
-        try:
-            # 使用 all_final_content（用户实际看到的最终答案）作为 assistant 回复，
-            # 跳过 agent.messages 中的中间思考碎片
-            final = all_final_content.strip() if all_final_content else None
-            msgs = _extract_clean_messages(agent, final_answer=final)
-            if not msgs:
-                return
-            title = msgs[0]["content"][:50] if msgs else "未命名会话"
-            save_conversation(conv_id, {
-                "title": title,
-                "messages": msgs,
-                "message_count": len(msgs),
-                "updated_at": "",
-            })
-            print(f"[SAVE] 会话已自动保存: {conv_id} ({len(msgs)}条消息)")
-        except Exception as e:
-            print(f"[WARN] 自动保存失败: {e}")
+    # LLM 调用超时时间（从配置文件读取）
+    LLM_TIMEOUT = config.agent.llm_timeout
 
     while step < max_steps:
         step += 1
@@ -696,7 +755,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 }))
             except Exception:
                 pass
-            _auto_save()
+            _auto_save_conv(agent, conv_id)
             return
 
         # 检查并摘要消息历史，防止上下文超长
@@ -732,7 +791,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 }))
             except Exception:
                 pass
-            _auto_save()
+            _auto_save_conv(agent, conv_id)
             return
         except Exception as e:
             error_msg = f"LLM 调用失败: {str(e)}"
@@ -747,7 +806,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 }))
             except Exception:
                 pass
-            _auto_save()
+            _auto_save_conv(agent, conv_id)
             return
 
         # 累计 token
@@ -763,13 +822,15 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
         )
         agent.messages.append(assistant_msg)
 
-        # 累积最终回复内容
+        # 只保留最终回复内容（不累加中间步骤的思考碎片）
+        # 中间步骤的 response.content 是模型在调用工具前的"自言自语"，
+        # 不应混入最终答案。只有最后一轮（无 tool_calls）的 content 才是用户看到的答案。
         if response.content:
-            all_final_content += response.content
+            final_answer_content = response.content
 
         # 检查是否完成（没有 tool_calls）→ 本轮即是最终回复
         if not response.tool_calls:
-            print(f"[DEBUG] 完成! step={step}, content存在={bool(response.content)}, all_final_content长度={len(all_final_content)}")
+            print(f"[DEBUG] 完成! step={step}, content存在={bool(response.content)}, final_answer长度={len(final_answer_content)}")
             agent._final_answer_msg_index = len(agent.messages) - 1  # 记录最终答案位置
             # 先推送思考过程（如果有）
             if response.thinking:
@@ -781,7 +842,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 except Exception:
                     pass
             # 再推送最终回复（文本流式追加，实时更新）
-            final_content = all_final_content or response.content or "(无文本回复)"
+            final_content = final_answer_content or response.content or "(无文本回复)"
             print(f"[DEBUG] final_answer content length={len(final_content)}, preview={final_content[:100]}")
             try:
                 await ws.send_text(json.dumps({
@@ -810,12 +871,12 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
             # 同步本轮对话摘要到 memory_data/conversation_history.json
             # 这样 CLI 端重启时也能看到 Robot 端的对话历史
             try:
-                _sync_robot_memory(agent, user_text, step)
+                _sync_robot_memory(agent, user_text, step, final_answer_content)
             except Exception as e:
                 print(f"[WARN] 同步记忆失败: {e}")
 
             # 【核心】后端自动保存会话 — 每次回复完成立即持久化
-            _auto_save()
+            _auto_save_conv(agent, conv_id, final_answer_content)
 
             return
 
@@ -872,7 +933,7 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                     }))
                 except Exception:
                     pass
-                _auto_save()
+                _auto_save_conv(agent, conv_id)
                 return
 
             func_name = tool_call.function.name
@@ -937,18 +998,24 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
     # 超过最大步骤
     if agent.messages:
         agent._final_answer_msg_index = len(agent.messages) - 1
-    all_final_content += "\n\n⚠️ 已达到最大步骤限制，任务可能未完成。"
+    final_answer_content += "\n\n⚠️ 已达到最大步骤限制，任务可能未完成。"
     try:
         await ws.send_text(json.dumps({
             "type": "final_answer",
-            "content": all_final_content
+            "content": final_answer_content
         }))
         await ws.send_text(json.dumps({
             "type": "done"
         }))
     except Exception:
         pass
-    _auto_save()
+    _auto_save_conv(agent, conv_id, final_answer_content)
+
+    # 超过最大步骤时也同步记忆
+    try:
+        _sync_robot_memory(agent, user_text, max_steps, final_answer_content)
+    except Exception as e:
+        print(f"[WARN] 同步记忆失败: {e}")
 
 
 # ===== 文件上传 =====

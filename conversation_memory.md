@@ -1,6 +1,6 @@
 # Mini-Agent 对话记忆档案
 
-> 最后更新：2026-07-24 15:56
+> 最后更新：2026-08-05 17:43
 > 此文件用于跨会话记忆持久化，新会话启动时应首先加载此文件。
 
 ---
@@ -442,6 +442,27 @@
 - 修复: 重构了配置加载逻辑，优先从 file_style_maps[target_file] 加载文件级配置，仅当缺失时才回退到 default_config
 - 验证: Python语法检查通过
 - Web版(components/dialogs/style_mapping.py)的配置加载逻辑已正确处理文件级优先，无需修改
+
+
+### 会话38：排查并解决 Paint.NET 5.1.12 安装失败（错误1603）问题，根因是系统残留 v3.36 的 MSI Installer 注册表（95个组件引用），通过管理员权限脚本彻底清理后修复
+- 2026-07-29 11:37
+- 用户安装 D:\迅雷下载\paint.net.5.1.12.install.x64.exe 失败，错误号1603
+- 事件日志显示 Error 1316（指定账户已存在）和 Paint.NET v3.36 残留
+- 基础检查通过：D盘空间20.71GB、.NET 4.8.09221、msiserver运行中、文件80MB完整
+- 发现注册表残留：Uninstall项、Products(UserData+Classes)、Components中95个组件引用指向 D:\Program Files\Paint.NET
+- 常规卸载失败（原始MSI文件不存在），简单reg delete因权限和子键/值混用问题部分失败
+- 创建3个清理脚本（bat+ps1），通过管理员权限逐步清理：值引用→子键→全部95个组件+产品键
+- 最终验证：所有注册表残留清除、安装目录删除、Components搜索0匹配
+- 用户可重新运行安装程序
+
+
+### 会话39：讨论了 Mini-Agent 的 token 溢出问题根因、步骤浪费问题、问题解决原则的建立，以及 Robot 会话重命名持久化 Bug 排查
+- 2026-08-05 17:43
+- Token 溢出根因是 conversation_history.json 曾积累 297 条记录(363KB)，memory_loader.py 的 18000 字符硬限制已足够防护
+- 用户批评 AI 解决问题思路过度分析、浪费步骤和 token 费用，而非步骤数量本身的问题
+- 在 system_prompt.md 中新增了「问题解决原则」：先定位根因、直接验证、不猜测不偏离，CLI 和 Robot 共享同一 prompt
+- Robot 会话重命名 Bug 根因是 race condition：_auto_save_conv 可能在 rename 写入前触发，用旧标题覆盖新标题
+- 转向 RailBuddy 项目完成了多项增强：CAMET 里程抓取器、统计优先级、415 错误修复、行业动态排序修正、临时文件清理
 
 ---
 

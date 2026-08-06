@@ -790,6 +790,57 @@ body {
   border-color: #10b981;
 }
 
+/* 删除消息按钮 */
+.msg-delete-btn {
+  position: absolute;
+  bottom: 4px;
+  left: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+  z-index: 2;
+  line-height: 1;
+}
+.msg-bubble:hover .msg-delete-btn {
+  opacity: 1;
+}
+.msg-delete-btn:hover {
+  background: var(--danger);
+  color: white;
+  border-color: var(--danger);
+}
+
+/* 清空消息按钮 */
+.topbar-clear-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.15s;
+}
+.topbar-clear-btn:hover {
+  background: var(--danger);
+  color: white;
+  border-color: var(--danger);
+}
+
 /* 回到底部按钮 */
 .scroll-bottom-btn {
   position: absolute;
@@ -1473,6 +1524,8 @@ body {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         <span class="history-badge" id="historyBadge" style="display:none;">0</span>
       </div>
+      <!-- 清空全部消息按钮 -->
+      <button class="topbar-clear-btn" id="btnClearAll" onclick="clearAllMessages()" title="清空当前会话全部消息">🗑️</button>
       <!-- 当前会话消息定位按钮 -->
       <div class="topbar-jump-btn" id="jumpBtn" onclick="toggleJumpDropdown()" title="查看当前会话历史消息">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><polyline points="19 14 12 21 5 14"/></svg>
@@ -2052,7 +2105,7 @@ function addMessage(role, content, extraHtml = '') {
   div.id = 'msg-' + userMsgIndex;
   let bubble = formatContent(content);
   if (extraHtml) bubble += extraHtml;
-  div.innerHTML = '<div class="msg-avatar">' + avatar + '</div><div class="msg-body"><div class="msg-bubble">' + bubble + '<button class="msg-copy-btn" onclick="copyMsgContent(this)" title="复制内容">📋</button></div><div class="msg-time">' + time + '</div></div>';
+  div.innerHTML = '<div class="msg-avatar">' + avatar + '</div><div class="msg-body"><div class="msg-bubble">' + bubble + '<button class="msg-copy-btn" onclick="copyMsgContent(this)" title="复制内容">📋</button><button class="msg-delete-btn" onclick="deleteMsg(this)" title="删除此消息">×</button></div><div class="msg-time">' + time + '</div></div>';
   messagesEl.appendChild(div);
   scrollToBottom();
   return div;
@@ -2086,6 +2139,8 @@ function copyMsgContent(btn) {
   const text = bubble.cloneNode(true);
   const copyBtn = text.querySelector('.msg-copy-btn');
   if (copyBtn) copyBtn.remove();
+  const delBtn = text.querySelector('.msg-delete-btn');
+  if (delBtn) delBtn.remove();
   const content = text.textContent.trim();
   // 使用 Clipboard API 复制
   navigator.clipboard.writeText(content).then(() => {
@@ -2110,6 +2165,73 @@ function copyMsgContent(btn) {
       btn.classList.remove('copied');
     }, 1500);
   });
+}
+
+// 删除单条消息
+function deleteMsg(btn) {
+  const msgEl = btn.closest('.message');
+  if (!msgEl) return;
+  // 如果是 finalAnswerEl，清除引用
+  if (msgEl === finalAnswerEl) {
+    finalAnswerEl = null;
+  }
+  // 如果是 interimMsgEl，清除引用
+  if (msgEl === interimMsgEl) {
+    interimMsgEl = null;
+  }
+  // 从 DOM 移除
+  msgEl.remove();
+  // 持久化：保存当前消息列表
+  saveCurrentConv(false);
+  // 如果所有消息都被删除了，显示欢迎页
+  const remaining = messagesEl.querySelectorAll('.message:not(.step-message):not(.thinking-message):not(.interim-message):not(.thinking-indicator)');
+  if (remaining.length === 0) {
+    welcomeEl.style.display = 'flex';
+  }
+}
+
+// 清空全部消息
+function clearAllMessages() {
+  if (isProcessing) {
+    showToast('⏳ 请等待当前对话完成', 'error');
+    return;
+  }
+  const visibleMsgs = messagesEl.querySelectorAll('.message:not(.step-message):not(.thinking-message):not(.interim-message):not(.thinking-indicator)');
+  if (visibleMsgs.length === 0) {
+    showToast('当前没有消息可清空');
+    return;
+  }
+  if (!confirm('确定要清空当前会话的全部消息吗？此操作不可撤销。')) return;
+  
+  // 清空 DOM
+  messagesEl.innerHTML = '';
+  welcomeEl.style.display = 'flex';
+  
+  // 清除引用
+  finalAnswerEl = null;
+  interimMsgEl = null;
+  thinkingIndicatorEl = null;
+  savedInterimText = '';
+  currentStepEl = null;
+  
+  // 通知后端清空
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'clear' }));
+  }
+  // 同时保存空会话
+  if (currentConvId && ws && ws.readyState === WebSocket.OPEN) {
+    const now = new Date().toISOString();
+    ws.send(JSON.stringify({
+      type: 'save_conv',
+      conv_id: currentConvId,
+      title: currentConvTitle,
+      messages: [],
+      silent: false,
+      created_at: now,
+      updated_at: now
+    }));
+  }
+  showToast('✅ 全部消息已清空');
 }
 
 let interimMsgEl = null;  // 中间文本消息元素（在消息流中）
@@ -2247,7 +2369,7 @@ function ensureFinalAnswer() {
   div.id = 'msg-' + userMsgIndex;
   const now = new Date();
   const time = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-  div.innerHTML = '<div class="msg-avatar">🤖</div><div class="msg-body"><div class="msg-bubble"><button class="msg-copy-btn" onclick="copyMsgContent(this)" title="复制内容">📋</button></div><div class="msg-time">' + time + '</div></div>';
+  div.innerHTML = '<div class="msg-avatar">🤖</div><div class="msg-body"><div class="msg-bubble"><button class="msg-copy-btn" onclick="copyMsgContent(this)" title="复制内容">📋</button><button class="msg-delete-btn" onclick="deleteMsg(this)" title="删除此消息">×</button></div><div class="msg-time">' + time + '</div></div>';
   messagesEl.appendChild(div);
   finalAnswerEl = div;
   scrollToBottom();
@@ -2258,19 +2380,30 @@ function updateFinalAnswer(text) {
   const el = ensureFinalAnswer();
   const bubble = el.querySelector('.msg-bubble');
   if (bubble) {
-    // 保留复制按钮，只更新内容
+    // 保留复制按钮和删除按钮，只更新内容
     const copyBtn = bubble.querySelector('.msg-copy-btn');
+    const delBtn = bubble.querySelector('.msg-delete-btn');
     bubble.innerHTML = formatContent(text);
-    // 重新追加复制按钮
-    if (copyBtn) {
-      bubble.appendChild(copyBtn);
-    } else {
+    // 重新追加按钮
+    if (!copyBtn) {
       const btn = document.createElement('button');
       btn.className = 'msg-copy-btn';
       btn.onclick = function() { copyMsgContent(this); };
       btn.title = '复制内容';
       btn.textContent = '📋';
       bubble.appendChild(btn);
+    } else {
+      bubble.appendChild(copyBtn);
+    }
+    if (!delBtn) {
+      const btn = document.createElement('button');
+      btn.className = 'msg-delete-btn';
+      btn.onclick = function() { deleteMsg(this); };
+      btn.title = '删除此消息';
+      btn.textContent = '×';
+      bubble.appendChild(btn);
+    } else {
+      bubble.appendChild(delBtn);
     }
   }
   scrollToBottom();
@@ -2488,7 +2621,12 @@ function handleWSMessage(data) {
       removeCurrentStepPanel();
       finalAnswerEl = null;
       interimMsgEl = null;
+      thinkingIndicatorEl = null;
       savedInterimText = '';
+      currentStepEl = null;
+      // 清空DOM中的消息
+      messagesEl.querySelectorAll('.message').forEach(el => el.remove());
+      welcomeEl.style.display = 'flex';
       break;
   }
 }

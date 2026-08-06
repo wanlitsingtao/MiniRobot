@@ -133,8 +133,18 @@ def load_jsonl_memory(file_path: str) -> Optional[list]:
 
 # ─── Memory Formatter ─────────────────────────────────────────────────────────
 
+# ─── Memory Limits (prevent context overflow) ──────────────────────────────
+MAX_CONVERSATIONS = 20       # Max number of conversation summaries to include
+MAX_ENTITIES = 35            # Max number of entities to include
+MAX_OBSERVATIONS_PER_ENTITY = 1  # Max observations per entity
+MAX_KEY_POINTS_PER_CONV = 3  # Max key points per conversation
+MAX_TOTAL_CHARS = 18000      # Hard limit on total output characters (~4500 tokens)
+
+
 def format_memory_prompt(data: dict) -> str:
     """Format structured JSON memory into a concise system prompt section.
+
+    With built-in limits to prevent context window overflow.
 
     Args:
         data: Parsed JSON memory data
@@ -158,17 +168,32 @@ def format_memory_prompt(data: dict) -> str:
     projects = user.get("projects", [])
     if projects:
         lines.append("📂 Known Projects:")
-        for proj in projects:
+        for proj in projects[:10]:  # Limit projects
             lines.append(f"   • {proj}")
         lines.append("")
 
-    # Conversation summaries
+    # Conversation summaries (with limits)
     conversations = data.get("conversations", [])
     if conversations:
-        lines.append("💬 Previous Session Summaries:")
+        # Deduplicate by summary
+        seen = set()
+        unique_convs = []
         for conv in conversations:
+            s = conv.get('summary', '')
+            if s not in seen:
+                seen.add(s)
+                unique_convs.append(conv)
+        # Keep most recent within limit
+        if len(unique_convs) > MAX_CONVERSATIONS:
+            unique_convs = unique_convs[-MAX_CONVERSATIONS:]
+
+        lines.append(f"💬 Previous Session Summaries ({len(unique_convs)} of {len(conversations)}):")
+        for conv in unique_convs:
             lines.append(f"   [{conv.get('date', '?')}] {conv.get('summary', '')}")
-            for point in conv.get("key_points", []):
+            for point in conv.get("key_points", [])[:MAX_KEY_POINTS_PER_CONV]:
+                # Handle both string and dict key_points
+                if isinstance(point, dict):
+                    point = point.get('key', str(point))
                 lines.append(f"      • {point}")
         lines.append("")
 
@@ -177,7 +202,7 @@ def format_memory_prompt(data: dict) -> str:
     priorities = requirements.get("priorities", [])
     if priorities:
         lines.append("🎯 User Priorities:")
-        for p in priorities:
+        for p in priorities[:8]:  # Limit priorities
             lines.append(f"   [{p.get('priority', '')}] {p.get('requirement', '')}")
             lines.append(f"      {p.get('description', '')}")
         lines.append("")
@@ -186,23 +211,46 @@ def format_memory_prompt(data: dict) -> str:
     unfinished = data.get("unfinished_tasks", [])
     if unfinished:
         lines.append("📝 Unfinished Tasks:")
-        for task in unfinished:
+        for task in unfinished[:15]:  # Limit tasks
             lines.append(f"   ☐ {task}")
         lines.append("")
 
-    # Entities from knowledge graph
+    # Entities from knowledge graph (with limits)
     entities = data.get("entities", [])
     if entities:
-        lines.append("🏗️  Known Entities:")
+        # Deduplicate by name
+        seen_names = set()
+        unique_entities = []
         for entity in entities:
+            name = entity.get('name', '')
+            if name not in seen_names:
+                seen_names.add(name)
+                unique_entities.append(entity)
+
+        if len(unique_entities) > MAX_ENTITIES:
+            unique_entities = unique_entities[-MAX_ENTITIES:]
+
+        lines.append(f"🏗️  Known Entities ({len(unique_entities)}):")
+        for entity in unique_entities:
             lines.append(f"   📌 {entity.get('name', '')} ({entity.get('type', '')})")
-            for obs in entity.get("observations", [])[:3]:  # Limit to 3 per entity
+            for obs in entity.get("observations", [])[:MAX_OBSERVATIONS_PER_ENTITY]:
                 lines.append(f"      • {obs}")
         lines.append("")
 
     lines.append("📋 === END OF MEMORY ===")
 
-    return "\n".join(lines)
+    result = "\n".join(lines)
+
+    # Hard character limit to prevent context overflow
+    if len(result) > MAX_TOTAL_CHARS:
+        # Truncate intelligently: keep user info + priorities + tasks,
+        # trim conversations and entities
+        truncated = "\n".join(lines[:len(lines)-10])  # Rough trim
+        truncated += f"\n\n   ... (truncated to {MAX_TOTAL_CHARS} chars, full memory in file)"
+        truncated += "\n📋 === END OF MEMORY ==="
+        return truncated[:MAX_TOTAL_CHARS]
+
+    return result
 
 
 # ─── Main Loader ──────────────────────────────────────────────────────────────
@@ -375,6 +423,10 @@ def _format_jsonl_memory(entries: list) -> str:
 def save_conversation_summary(workspace_dir: str, summary: dict):
     """Save a conversation summary for future sessions.
 
+    Deduplicates: if an entry with the same summary text already exists,
+    it will NOT be added again. This prevents context overflow from
+    repeated Robot sessions.
+
     Args:
         workspace_dir: The workspace directory
         summary: Dictionary with 'summary' and 'key_points' keys
@@ -390,15 +442,42 @@ def save_conversation_summary(workspace_dir: str, summary: dict):
     if json_path.exists():
         data = load_json_memory(str(json_path)) or {}
 
-    # Add conversation summary
+    summary_text = summary.get("summary", "")
+
+    # Deduplicate: check if same summary already exists
     conversations = data.get("conversations", [])
+    for existing in conversations:
+        if existing.get("summary", "") == summary_text:
+            # Update the existing entry's date and key_points instead of duplicating
+            existing["date"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            existing["key_points"] = summary.get("key_points", [])
+            data["last_updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            try:
+                with open(json_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+            except IOError:
+                pass
+            return  # Skip duplicate, already updated
+
+    # Add new conversation summary (not a duplicate)
     conversations.append({
         "session_id": f"session-{len(conversations) + 1}",
         "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "summary": summary.get("summary", ""),
+        "summary": summary_text,
         "key_points": summary.get("key_points", [])
     })
-    data["conversations"] = conversations
+
+    # Enforce max conversations limit
+    if len(conversations) > MAX_CONVERSATIONS * 2:
+        # Keep most recent, but always keep non-Robot entries
+        robot = [c for c in conversations if '[Robot]' in c.get('summary', '')]
+        non_robot = [c for c in conversations if '[Robot]' not in c.get('summary', '')]
+        # Trim robot entries
+        if len(robot) > MAX_CONVERSATIONS:
+            robot = robot[-MAX_CONVERSATIONS:]
+        # Combine
+        data["conversations"] = non_robot + robot
+
     data["last_updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     # Save back
