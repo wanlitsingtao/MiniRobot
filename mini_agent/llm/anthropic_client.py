@@ -38,11 +38,23 @@ class AnthropicClient(LLMClientBase):
         """
         super().__init__(api_key, api_base, model, retry_config)
 
-        # Initialize Anthropic async client
+        # Initialize Anthropic async client with explicit timeouts
+        # Default httpx timeout is 300s — way too long; we set aggressive timeouts
+        # to prevent the client from hanging indefinitely on network issues.
+        # Read timeout (60s) is deliberately shorter than the agent loop's LLM_TIMEOUT (120s)
+        # to give the retry mechanism at least one attempt before the outer timeout fires.
+        import httpx
         self.client = anthropic.AsyncAnthropic(
             base_url=api_base,
             api_key=api_key,
             default_headers={"Authorization": f"Bearer {api_key}"},
+            timeout=httpx.Timeout(
+                connect=10.0,   # Connection timeout
+                read=60.0,      # Read timeout — shorter than LLM_TIMEOUT to allow retry
+                write=30.0,     # Write timeout (sending request)
+                pool=5.0,       # Pool timeout (getting connection from pool)
+            ),
+            max_retries=0,  # Disable SDK-level retries — we handle retries ourselves
         )
 
     async def _make_api_request(

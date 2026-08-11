@@ -39,10 +39,21 @@ class OpenAIClient(LLMClientBase):
         """
         super().__init__(api_key, api_base, model, retry_config)
 
-        # Initialize OpenAI client
+        # Initialize OpenAI client with explicit timeouts
+        # Default httpx timeout is 300s — way too long; we set aggressive timeouts.
+        # Read timeout (60s) is deliberately shorter than the agent loop's LLM_TIMEOUT (120s)
+        # to give the retry mechanism at least one attempt before the outer timeout fires.
+        import httpx
         self.client = AsyncOpenAI(
             api_key=api_key,
             base_url=api_base,
+            timeout=httpx.Timeout(
+                connect=10.0,
+                read=60.0,
+                write=30.0,
+                pool=5.0,
+            ),
+            max_retries=0,  # Disable SDK-level retries — we handle retries ourselves
         )
 
     async def _make_api_request(

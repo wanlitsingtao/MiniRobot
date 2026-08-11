@@ -286,6 +286,11 @@ class Agent:
     async def _create_summary(self, messages: list[Message], round_num: int) -> str:
         """Create summary for one execution round
 
+        The summary is structured to support task continuation:
+        - Completed steps are listed with tool names, arguments, and results
+        - Tool results are preserved up to 800 chars for sufficient context
+        - The LLM is instructed to highlight what was NOT finished
+
         Args:
             messages: List of messages to summarize
             round_num: Round number
@@ -296,38 +301,47 @@ class Agent:
         if not messages:
             return ""
 
-        # Build summary content
+        # Build summary content with enhanced detail preservation
         summary_content = f"Round {round_num} execution process:\n\n"
         for msg in messages:
             if msg.role == "assistant":
                 content_text = msg.content if isinstance(msg.content, str) else str(msg.content)
                 summary_content += f"Assistant: {content_text}\n"
                 if msg.tool_calls:
-                    tool_names = [tc.function.name for tc in msg.tool_calls]
-                    summary_content += f"  → Called tools: {', '.join(tool_names)}\n"
+                    for tc in msg.tool_calls:
+                        fname = tc.function.name
+                        args = tc.function.arguments
+                        summary_content += f"  → Called tool: {fname}({json.dumps(args, ensure_ascii=False)})\n"
             elif msg.role == "tool":
-                result_preview = msg.content if isinstance(msg.content, str) else str(msg.content)
-                summary_content += f"  ← Tool returned: {result_preview}...\n"
+                result_text = msg.content if isinstance(msg.content, str) else str(msg.content)
+                # 保留更多关键信息（前800字符，从300增加），支持任务续接时恢复上下文
+                summary_content += f"  ← Tool result ({len(result_text)} chars): {result_text[:800]}\n"
 
         # Call LLM to generate concise summary
         try:
-            summary_prompt = f"""Please provide a concise summary of the following Agent execution process:
+            summary_prompt = f"""Please provide a concise summary of the following Agent execution process.
+This summary will be used for TASK CONTINUATION — the agent may need to resume from where it left off.
 
 {summary_content}
 
 Requirements:
-1. Focus on what tasks were completed and which tools were called
-2. Keep key execution results and important findings
-3. Be concise and clear, within 1000 words
-4. Use English
-5. Do not include "user" related content, only summarize the Agent's execution process"""
+1. **✅ COMPLETED**: List each completed step with the EXACT tool name, key arguments, and result. 
+   Format: "✅ [tool_name] → [key result summary]"
+   Example: "✅ read_file('config.py' L30-50) → found timeout=30, retry_enabled=true"
+   NOT: "checked config"
+2. **❌ NOT FINISHED**: If there are incomplete items or the task was interrupted mid-execution, 
+   explicitly list what remains to be done so the agent can continue from this checkpoint.
+3. **📋 Key findings**: Preserve any important discoveries, error messages, or decisions made.
+4. Be concise and clear, within 1500 words.
+5. Use English.
+6. Do not include "user" related content, only summarize the Agent's execution process."""
 
             summary_msg = Message(role="user", content=summary_prompt)
             response = await self.llm.generate(
                 messages=[
                     Message(
                         role="system",
-                        content="You are an assistant skilled at summarizing Agent execution processes.",
+                        content="You are an assistant skilled at summarizing Agent execution processes for task continuation.",
                     ),
                     summary_msg,
                 ]

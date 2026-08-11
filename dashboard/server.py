@@ -354,6 +354,17 @@ async def websocket_chat(ws: WebSocket):
     # 取消事件（用于中断 agent 执行）
     cancel_event = asyncio.Event()
 
+    # 后台心跳任务：每 25 秒发送一次 ping，防止代理/浏览器关闭空闲连接
+    async def keepalive():
+        while True:
+            try:
+                await asyncio.sleep(25)
+                await ws.send_text(json.dumps({"type": "ping"}))
+            except Exception:
+                break
+
+    keepalive_task = asyncio.create_task(keepalive())
+
     try:
         # 发送连接成功消息
         await ws.send_text(json.dumps({
@@ -403,18 +414,77 @@ async def websocket_chat(ws: WebSocket):
                 # 解决：上次停止后 cancel_event 仍为 set 状态，导致后续消息无法执行的问题
                 cancel_event.clear()
 
-                # 如果有附件，将附件信息附加到文本中
+                # 【任务续接检测】用户说"继续"时，注入结构化的续接上下文
+                continuation_keywords = ["继续", "接着", "续接", "resume", "continue", "接着做", "接着干", "往下做"]
+                is_continuation = any(kw in user_text for kw in continuation_keywords)
+                if is_continuation:
+                    agent_msg_count = len(agent.messages)
+                    has_prior_work = agent_msg_count > 2  # 系统消息 + 至少一轮对话
+                    if has_prior_work:
+                        continuation_context = _build_continuation_context(agent)
+                        user_text = continuation_context + "\n\n" + user_text
+
+                # 处理附件：图片以 base64 多模态嵌入，其他文件以文本引用附加
+                multimodal_message = None  # 如果有多模态图片，用此消息替代纯文本
                 if attachments:
-                    attachment_lines = ["\n\n--- 上传文件 ---"]
+                    image_attachments = []
+                    file_attachments = []
                     for att in attachments:
                         url = att.get("url", "")
                         fname = att.get("filename", "")
                         is_img = att.get("is_image", False)
                         if is_img:
-                            attachment_lines.append(f"[图片] {fname} → {url}")
+                            image_attachments.append({"url": url, "filename": fname})
                         else:
-                            attachment_lines.append(f"[文件] {fname} → {url}")
-                    user_text += "\n".join(attachment_lines)
+                            file_attachments.append({"url": url, "filename": fname})
+
+                    # 如果有图片附件：读取图片文件，构建多模态 Message
+                    if image_attachments:
+                        import base64 as _b64
+                        import re as _re
+                        content_blocks = []
+                        # 先放文本
+                        if user_text:
+                            content_blocks.append({"type": "text", "text": user_text})
+                        else:
+                            content_blocks.append({"type": "text", "text": "请分析以下图片"})
+
+                        for img in image_attachments:
+                            # url 格式如 "/uploads/abc123_image.png"
+                            img_local_name = img["url"].lstrip("/uploads/")
+                            img_path = UPLOAD_DIR / img_local_name
+                            if img_path.exists():
+                                img_bytes = img_path.read_bytes()
+                                img_b64 = _b64.b64encode(img_bytes).decode("ascii")
+                                # 根据扩展名确定 MIME 类型
+                                ext = img_path.suffix.lower()
+                                mime_map = {".png": "image/png", ".jpg": "image/jpeg",
+                                            ".jpeg": "image/jpeg", ".gif": "image/gif",
+                                            ".webp": "image/webp", ".bmp": "image/bmp"}
+                                mime_type = mime_map.get(ext, "image/png")
+                                content_blocks.append({
+                                    "type": "image_url",
+                                    "image_url": {
+                                        "url": f"data:{mime_type};base64,{img_b64}",
+                                        "detail": "high"
+                                    }
+                                })
+                            else:
+                                content_blocks.append({"type": "text", "text": f"[图片未找到] {img['filename']}"})
+
+                        multimodal_message = Message(role="user", content=content_blocks)
+
+                    # 文件附件：附加文本引用
+                    if file_attachments:
+                        file_lines = ["\n\n--- 上传文件 ---"]
+                        for f in file_attachments:
+                            file_lines.append(f"[文件] {f['filename']} → {f['url']}")
+                        file_text = "\n".join(file_lines)
+                        if multimodal_message is not None:
+                            # 追加文本到已有的多模态 blocks
+                            multimodal_message.content.append({"type": "text", "text": file_text})
+                        else:
+                            user_text += file_text
 
                 if not user_text and not attachments:
                     continue
@@ -432,7 +502,7 @@ async def websocket_chat(ws: WebSocket):
 
                 # 运行 Agent（流式推送），传入中断事件
                 try:
-                    await run_agent_stream(agent, ws, user_text, current_conv_id, cancel_event)
+                    await run_agent_stream(agent, ws, user_text, current_conv_id, cancel_event, user_message=multimodal_message)
                 except Exception as e:
                     # 兜底捕获：防止 run_agent_stream 中未捕获的异常导致整个 WebSocket 连接崩溃
                     error_msg = f"Agent 执行异常: {type(e).__name__}: {str(e)}"
@@ -641,6 +711,11 @@ async def websocket_chat(ws: WebSocket):
         except:
             pass
     finally:
+        keepalive_task.cancel()
+        try:
+            await keepalive_task
+        except asyncio.CancelledError:
+            pass
         await sessions.cleanup(session_id)
 
 
@@ -717,18 +792,109 @@ def _sync_robot_memory(agent, user_text: str, step_count: int, final_answer: str
     print(f"[MEMORY] Robot对话摘要已同步到 memory_data (含{acc_count}项完成事项)")
 
 
-async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asyncio.Event = None):
+def _build_continuation_context(agent) -> str:
+    """从 agent.messages 构建结构化的任务续接上下文
+
+    核心目的：让 AI 在"继续"时不必从大量历史消息中自行推断已完成哪些步骤，
+    而是直接获得一份清晰的已完成工作清单和中断点。
+
+    Returns:
+        结构化的续接提示文本
+    """
+    lines = ["[任务续接指令 — 结构化检查点]\n"]
+    lines.append("⚠️ 你之前的任务执行被中断了。以下是**精确的已完成工作清单**，请逐条确认后从断点继续。\n")
+
+    # === 1. 提取原始任务 ===
+    original_task = ""
+    for m in agent.messages:
+        if m.role == "user" and m.content:
+            content = m.content if isinstance(m.content, str) else ""
+            # 跳过系统注入的续接指令
+            if content and not content.startswith("[任务续接指令"):
+                original_task = content[:600]
+                break
+
+    if original_task:
+        lines.append("## 原始任务")
+        lines.append(f"{original_task}\n")
+
+    # === 2. 提取已完成的步骤（工具调用 → 工具结果） ===
+    lines.append("## 已完成步骤清单")
+    step_num = 0
+    tool_results = {}  # tool_call_id -> result_content
+
+    # 先收集所有 tool 结果
+    for m in agent.messages:
+        if m.role == "tool" and m.tool_call_id:
+            content = m.content if isinstance(m.content, str) else str(m.content)
+            tool_results[m.tool_call_id] = content[:500]  # 保留前500字符
+
+    # 再遍历 assistant 消息中的 tool_calls
+    for m in agent.messages:
+        if m.role == "assistant" and m.tool_calls:
+            for tc in m.tool_calls:
+                step_num += 1
+                fname = tc.function.name
+                try:
+                    args = json.dumps(tc.function.arguments, ensure_ascii=False)
+                    if len(args) > 200:
+                        args = args[:200] + "..."
+                except Exception:
+                    args = str(tc.function.arguments)[:200]
+
+                # 找到对应的工具结果
+                result = tool_results.get(tc.id, "(结果未找到)")
+                result_preview = result[:200].replace("\n", " ") if len(result) > 200 else result.replace("\n", " ")
+
+                lines.append(f"  {step_num}. **{fname}**")
+                lines.append(f"     参数: {args}")
+                lines.append(f"     结果: {result_preview}")
+
+    if step_num == 0:
+        lines.append("  (无已执行的工具调用)\n")
+    else:
+        lines.append(f"\n  共 {step_num} 个步骤已完成\n")
+
+    # === 3. 提取中断点（最后一条有实质内容的 assistant 消息） ===
+    last_assistant_content = ""
+    for m in reversed(agent.messages):
+        if m.role == "assistant":
+            content = m.content if isinstance(m.content, str) else ""
+            if content and not content.startswith("[Assistant Execution Summary]") and content != "（工具调用）":
+                last_assistant_content = content[:800]
+                break
+
+    if last_assistant_content:
+        lines.append("## 中断时的状态（最后一条 AI 回复）")
+        lines.append(f"{last_assistant_content}\n")
+
+    # === 4. 明确的行为指令 ===
+    lines.append("## 续接行为要求")
+    lines.append("1. **先逐条确认**：阅读上述「已完成步骤清单」，确认哪些步骤确实已完成")
+    lines.append("2. **识别断点**：根据「中断时的状态」，判断任务卡在哪一步")
+    lines.append("3. **从断点继续**：从下一个未完成的步骤开始执行")
+    lines.append("4. **严禁重复**：已完成的步骤不要重新执行（如读取文件、创建文件等）")
+    lines.append("5. **聚焦未完成**：只关注尚未完成的部分，不要重新分析整个任务")
+
+    return "\n".join(lines)
+
+
+async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asyncio.Event = None, user_message: Message = None):
     """流式运行 Agent，实时推送思考和工具调用
 
     Args:
         agent: Agent 实例
         ws: WebSocket 连接
-        user_text: 用户输入文本
+        user_text: 用户输入文本（用于日志/摘要）
         conv_id: 会话 ID
         cancel_event: 可选的中断事件，设置后中断执行
+        user_message: 可选，预构建的 Message（用于多模态图片消息）
     """
     # 添加用户消息
-    agent.add_user_message(user_text)
+    if user_message is not None:
+        agent.messages.append(user_message)
+    else:
+        agent.add_user_message(user_text)
 
     step = 0
     max_steps = agent.max_steps
@@ -760,7 +926,13 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
 
         # 检查并摘要消息历史，防止上下文超长
         try:
-            await agent._summarize_messages()
+            # 内部包含 LLM 调用，必须加超时防止 API 挂起导致整个 agent 卡死
+            await asyncio.wait_for(
+                agent._summarize_messages(),
+                timeout=LLM_TIMEOUT
+            )
+        except asyncio.TimeoutError:
+            print(f"[WARN] 消息摘要超时（>{LLM_TIMEOUT}s），跳过摘要继续执行")
         except Exception as e:
             print(f"[WARN] 消息摘要失败: {e}")
 
@@ -950,16 +1122,24 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                 pass
             await asyncio.sleep(0.02)  # 让用户看到"开始执行"的状态
 
-            # 执行
+            # 执行 — 带超时保护，防止工具执行无限挂起
             if func_name not in agent.tools:
                 result_content = f"❌ 未知工具: {func_name}"
                 result_success = False
             else:
                 try:
                     tool = agent.tools[func_name]
-                    result = await tool.execute(**arguments)
+                    # 工具执行超时（bash 工具自身有 120s 超时，此处作为兜底保护）
+                    TOOL_TIMEOUT = 180  # 3 分钟硬超时，防止任何工具无限挂起
+                    result = await asyncio.wait_for(
+                        tool.execute(**arguments),
+                        timeout=TOOL_TIMEOUT
+                    )
                     result_content = result.content if result.success else result.error
                     result_success = result.success
+                except asyncio.TimeoutError:
+                    result_content = f"⏱️ 工具执行超时（>{TOOL_TIMEOUT}s）: {func_name}"
+                    result_success = False
                 except Exception as e:
                     result_content = f"{type(e).__name__}: {str(e)}"
                     result_success = False

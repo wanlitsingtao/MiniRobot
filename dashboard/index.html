@@ -1620,6 +1620,13 @@ let convIdToDelete = '';
 let conversations = [];
 let messageHistory = [];
 
+// ---- 心跳/保活 ----
+let heartbeatTimer = null;
+let pongReceived = true;
+const HEARTBEAT_INTERVAL = 30000;   // 客户端每 30 秒发一次 ping
+const PONG_TIMEOUT = 10000;          // 10 秒内没收到 pong 则认为断开
+let awaitPongTimeout = null;
+
 // ---- DOM ----
 const $ = (s) => document.querySelector(s);
 const messagesEl = $('#messages');
@@ -2414,6 +2421,7 @@ function updateFinalAnswer(text) {
 function connect() {
   if (ws && ws.readyState === WebSocket.OPEN) return;
   setStatus('offline', '连接中...');
+  stopHeartbeat();  // 清理旧心跳
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const url = protocol + '//' + location.host + '/ws/chat';
   ws = new WebSocket(url);
@@ -2425,6 +2433,8 @@ function connect() {
     inputEl.focus();
     modelBadge.textContent = '已连接';
     showToast('✅ 已连接到服务器', 'success');
+    pongReceived = true;
+    startHeartbeat();
   };
   ws.onmessage = (event) => {
     try { handleWSMessage(JSON.parse(event.data)); }
@@ -2434,6 +2444,7 @@ function connect() {
     setStatus('offline', '已断开');
     inputEl.disabled = true;
     btnSend.disabled = true;
+    stopHeartbeat();
     if (!isProcessing) showToast('⚠️ 连接已断开，正在重连...', 'error');
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connect, 3000);
@@ -2446,10 +2457,87 @@ function setStatus(state, text) {
   statusText.textContent = text;
 }
 
+// ===== 心跳保活 =====
+function startHeartbeat() {
+  stopHeartbeat();
+  pongReceived = true;
+  heartbeatTimer = setInterval(() => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      if (!pongReceived) {
+        // 上次 ping 没收到 pong，认为连接已断开
+        console.log('[HB] Pong 超时，主动重连...');
+        ws.close();
+        return;
+      }
+      pongReceived = false;
+      ws.send(JSON.stringify({ type: 'ping' }));
+      // 设置 pong 超时检测
+      if (awaitPongTimeout) clearTimeout(awaitPongTimeout);
+      awaitPongTimeout = setTimeout(() => {
+        if (!pongReceived && ws && ws.readyState === WebSocket.OPEN) {
+          console.log('[HB] Pong 超时(' + PONG_TIMEOUT/1000 + 's)，关闭连接');
+          ws.close();
+        }
+      }, PONG_TIMEOUT);
+    }
+  }, HEARTBEAT_INTERVAL);
+}
+
+function stopHeartbeat() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+  if (awaitPongTimeout) {
+    clearTimeout(awaitPongTimeout);
+    awaitPongTimeout = null;
+  }
+}
+
+// ===== 页面可见性检测 =====
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    // 页面回到前台，检查连接状态
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      console.log('[VIS] 页面可见但 WS 已断开，立即重连...');
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      connect();
+    } else {
+      // 连接还在，重置心跳状态
+      pongReceived = true;
+      startHeartbeat();
+    }
+  } else {
+    // 页面隐藏，暂停心跳（避免无意义的超时告警）
+    stopHeartbeat();
+  }
+});
+
+// ===== 窗口聚焦时检查连接 =====
+window.addEventListener('focus', () => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    console.log('[FOCUS] 窗口聚焦但 WS 已断开，立即重连...');
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    connect();
+  }
+});
+
 function handleWSMessage(data) {
   switch (data.type) {
     case 'connected':
       console.log('[WS] 已连接');
+      break;
+
+    case 'pong':
+      // 服务端心跳响应
+      pongReceived = true;
+      break;
+
+    case 'ping':
+      // 服务端心跳请求，回复 pong
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'pong' }));
+      }
       break;
 
     case 'status':

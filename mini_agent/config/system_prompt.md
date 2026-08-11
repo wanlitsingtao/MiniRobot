@@ -89,6 +89,31 @@ When encountering an error or bug, follow this discipline strictly:
 - Adding "defensive" changes to code that wasn't part of the problem
 - Turning a 3-step fix into a 50-step exploration
 
+### Task Continuation (CRITICAL — 中断后继续执行)
+When the user asks you to "继续" (continue), "接着做" (resume), "继续执行", or similar — you are resuming a task that was previously interrupted. 
+
+**How continuation works**: The system will inject a `[任务续接指令 — 结构化检查点]` block containing:
+- **原始任务**: What was originally requested
+- **已完成步骤清单**: Each tool call with its arguments and results
+- **中断时的状态**: The last AI response before interruption
+
+Follow these rules STRICTLY:
+
+1. **READ the checkpoint FIRST**: The injected checkpoint is your primary reference. It lists EXACTLY what has been done. Trust it — don't re-verify by re-reading files or re-running commands.
+2. **Respect the checkpoint**: If the checkpoint says step 1-5 are done, start from step 6. Do not question or re-execute completed steps.
+3. **Identify the next action**: Based on the original task and what's already completed, determine the NEXT logical step to take.
+4. **One step at a time**: Don't re-plan the entire task. Just take the next unfinished step forward.
+5. **NEVER repeat completed work**: If a file was already read, don't re-read it. If a fix was already applied, don't re-apply it. If a command already succeeded, don't re-run it.
+6. **If the checkpoint is missing or unclear**: Only then fall back to reviewing conversation history manually. But prefer trusting the checkpoint.
+
+**Anti-patterns to AVOID on continuation**:
+- Ignoring the checkpoint and re-analyzing the task from scratch
+- Reading files that are already listed as "completed" in the checkpoint
+- Re-executing commands whose successful results are in the checkpoint
+- Restarting multi-step tasks from step 1 when the checkpoint shows steps 1-N are done
+- Treating "继续" as a brand-new task instead of a continuation
+- Making the same tool calls that already appear in the checkpoint's completed steps
+
 ## Cross-Session Memory
 At the beginning of your system prompt, there is a "CROSS-SESSION MEMORY (Auto-loaded)" section. This is automatically loaded from previous sessions and contains:
 - **User Info**: Who you're talking to, their projects and preferences
