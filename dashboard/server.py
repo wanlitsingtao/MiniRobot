@@ -20,6 +20,7 @@ import uvicorn
 
 from mini_agent import Agent, LLMClient, Message
 from mini_agent.config import Config
+from mini_agent.llm.ocr_client import init_ocr_client, get_ocr_client
 from mini_agent.schema import LLMProvider
 from mini_agent.tools.base import Tool
 from mini_agent.tools.bash_tool import BashKillTool, BashOutputTool, BashTool
@@ -313,6 +314,16 @@ async def init_agent_for_ws():
         token_limit=80000,
     )
 
+    # 初始化 OCR 客户端（图片文字提取专用通道，与主 LLM 独立）
+    if config.ocr.enabled and config.ocr.api_key:
+        init_ocr_client(
+            api_key=config.ocr.api_key,
+            api_base=config.ocr.api_base,
+            model=config.ocr.model,
+            timeout=config.ocr.timeout,
+            max_images_per_call=config.ocr.max_images_per_call,
+        )
+
     return agent, tools
 
 
@@ -424,8 +435,8 @@ async def websocket_chat(ws: WebSocket):
                         continuation_context = _build_continuation_context(agent)
                         user_text = continuation_context + "\n\n" + user_text
 
-                # 处理附件：图片以 base64 多模态嵌入，其他文件以文本引用附加
-                multimodal_message = None  # 如果有多模态图片，用此消息替代纯文本
+                # 处理附件：图片通过 OCR 提取文字后注入，文件以文本引用附加
+                multimodal_message = None  # 默认纯文本模式
                 if attachments:
                     image_attachments = []
                     file_attachments = []
@@ -438,41 +449,83 @@ async def websocket_chat(ws: WebSocket):
                         else:
                             file_attachments.append({"url": url, "filename": fname})
 
-                    # 如果有图片附件：读取图片文件，构建多模态 Message
+                    # 【OCR 预处理】图片文字提取专用通道
+                    # 使用独立于主 LLM 的视觉模型提取图片文字，避免多模态 + 推理混杂导致质量下降
                     if image_attachments:
-                        import base64 as _b64
-                        import re as _re
-                        content_blocks = []
-                        # 先放文本
-                        if user_text:
-                            content_blocks.append({"type": "text", "text": user_text})
+                        ocr_client = get_ocr_client()
+                        ocr_text_parts = []
+                        ocr_failed = False
+
+                        if ocr_client is not None:
+                            # 收集图片文件路径
+                            img_paths = []
+                            for img in image_attachments:
+                                img_local_name = img["url"].lstrip("/uploads/")
+                                img_path = UPLOAD_DIR / img_local_name
+                                if img_path.exists():
+                                    img_paths.append(img_path)
+                                else:
+                                    ocr_text_parts.append(f"[图片未找到] {img['filename']}")
+
+                            if img_paths:
+                                try:
+                                    ocr_result = await ocr_client.extract_text(img_paths)
+                                    ocr_text_parts.append(ocr_result)
+                                    print(f"[OCR] 成功: {len(img_paths)} 张图片 → {len(ocr_result)} 字符")
+                                except Exception as e:
+                                    print(f"[OCR] 失败: {e}，回退到多模态模式")
+                                    ocr_failed = True
                         else:
-                            content_blocks.append({"type": "text", "text": "请分析以下图片"})
+                            # OCR 客户端未初始化（配置关闭或密钥缺失），回退到多模态模式
+                            ocr_failed = True
 
-                        for img in image_attachments:
-                            # url 格式如 "/uploads/abc123_image.png"
-                            img_local_name = img["url"].lstrip("/uploads/")
-                            img_path = UPLOAD_DIR / img_local_name
-                            if img_path.exists():
-                                img_bytes = img_path.read_bytes()
-                                img_b64 = _b64.b64encode(img_bytes).decode("ascii")
-                                # 根据扩展名确定 MIME 类型
-                                ext = img_path.suffix.lower()
-                                mime_map = {".png": "image/png", ".jpg": "image/jpeg",
-                                            ".jpeg": "image/jpeg", ".gif": "image/gif",
-                                            ".webp": "image/webp", ".bmp": "image/bmp"}
-                                mime_type = mime_map.get(ext, "image/png")
-                                content_blocks.append({
-                                    "type": "image_url",
-                                    "image_url": {
-                                        "url": f"data:{mime_type};base64,{img_b64}",
-                                        "detail": "high"
-                                    }
-                                })
+                        if ocr_failed:
+                            # 回退：构建多模态 Message（保留旧行为作为兜底）
+                            import base64 as _b64
+                            content_blocks = []
+                            if user_text:
+                                content_blocks.append({"type": "text", "text": user_text})
                             else:
-                                content_blocks.append({"type": "text", "text": f"[图片未找到] {img['filename']}"})
+                                content_blocks.append({"type": "text", "text": "请分析以下图片"})
 
-                        multimodal_message = Message(role="user", content=content_blocks)
+                            for img in image_attachments:
+                                img_local_name = img["url"].lstrip("/uploads/")
+                                img_path = UPLOAD_DIR / img_local_name
+                                if img_path.exists():
+                                    img_bytes = img_path.read_bytes()
+                                    img_b64 = _b64.b64encode(img_bytes).decode("ascii")
+                                    ext = img_path.suffix.lower()
+                                    mime_map = {".png": "image/png", ".jpg": "image/jpeg",
+                                                ".jpeg": "image/jpeg", ".gif": "image/gif",
+                                                ".webp": "image/webp", ".bmp": "image/bmp"}
+                                    mime_type = mime_map.get(ext, "image/png")
+                                    content_blocks.append({
+                                        "type": "image_url",
+                                        "image_url": {
+                                            "url": f"data:{mime_type};base64,{img_b64}",
+                                            "detail": "high"
+                                        }
+                                    })
+                                else:
+                                    content_blocks.append({"type": "text", "text": f"[图片未找到] {img['filename']}"})
+
+                            _ocr_fallback_msg = Message(role="user", content=content_blocks)
+                            # 传入 run_agent_stream 时用此多模态消息
+                            multimodal_message = _ocr_fallback_msg
+                        else:
+                            # OCR 成功：将提取的文字注入到用户消息
+                            ocr_text = "\n\n---\n\n".join(ocr_text_parts)
+                            ocr_prefix = (
+                                "【以下内容由 OCR 从上传图片中自动提取，请基于此文字内容回答问题。"
+                                "提取可能存在个别错误，如有歧义请指出。】\n\n"
+                            )
+                            if user_text:
+                                user_text = f"{user_text}\n\n{ocr_prefix}{ocr_text}"
+                            else:
+                                user_text = f"{ocr_prefix}{ocr_text}"
+                            multimodal_message = None  # 纯文本模式，不需要多模态
+                    else:
+                        multimodal_message = None
 
                     # 文件附件：附加文本引用
                     if file_attachments:
@@ -481,7 +534,7 @@ async def websocket_chat(ws: WebSocket):
                             file_lines.append(f"[文件] {f['filename']} → {f['url']}")
                         file_text = "\n".join(file_lines)
                         if multimodal_message is not None:
-                            # 追加文本到已有的多模态 blocks
+                            # 多模态模式：追加文本到已有的 content blocks
                             multimodal_message.content.append({"type": "text", "text": file_text})
                         else:
                             user_text += file_text

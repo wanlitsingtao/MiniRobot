@@ -1,6 +1,6 @@
 # Mini-Agent 对话记忆档案
 
-> 最后更新：2026-08-05 17:43
+> 最后更新：2026-08-11 19:21
 > 此文件用于跨会话记忆持久化，新会话启动时应首先加载此文件。
 
 ---
@@ -463,6 +463,19 @@
 - 在 system_prompt.md 中新增了「问题解决原则」：先定位根因、直接验证、不猜测不偏离，CLI 和 Robot 共享同一 prompt
 - Robot 会话重命名 Bug 根因是 race condition：_auto_save_conv 可能在 rename 写入前触发，用旧标题覆盖新标题
 - 转向 RailBuddy 项目完成了多项增强：CAMET 里程抓取器、统计优先级、415 错误修复、行业动态排序修正、临时文件清理
+
+
+### 会话40：实施 OCR 预处理通道：图片文字提取与 Agent 推理分离，新增 OCR 专用客户端
+- 2026-08-11 19:21
+- 诊断 Robot 图片文字解析质量差的原因：多模态+推理混杂在同一 LLM 调用中，vision 能力弱
+- 方案：图片先经 OCR 专用通道（DeepSeek-chat Vision）提取纯文本，再交给 Agent 推理
+- 新建 mini_agent/llm/ocr_client.py：专用 OCR 客户端，temperature=0，批量处理，失败自动回退
+- config.yaml 新增 ocr 配置节（model: deepseek-chat, timeout: 60s, max_images_per_call: 5）
+- config.py 新增 OCRConfig 类及解析逻辑
+- server.py 改造图片处理链路：OCR 成功则纯文本注入，失败则回退多模态模式
+- 确认 deepseek-v4-pro（推理）和 deepseek-chat（OCR Vision）当前均可连通
+- deepseek-chat 之前不好用是连通性问题，OCR 场景下需求不同（看图写字 vs 复杂推理）
+- exmsys 心理咨询技能 115 题已入库，9 条问题（4条截断+5条无答案）待 OCR 改善后重新导入验证
 
 ---
 

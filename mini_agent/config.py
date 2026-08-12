@@ -46,6 +46,17 @@ class MCPConfig(BaseModel):
     sse_read_timeout: float = 120.0  # SSE read timeout (seconds)
 
 
+class OCRConfig(BaseModel):
+    """OCR 预处理配置"""
+
+    enabled: bool = True
+    api_key: str = ""
+    api_base: str = "https://api.deepseek.com"
+    model: str = "deepseek-chat"
+    timeout: float = 60.0
+    max_images_per_call: int = 5
+
+
 class ToolsConfig(BaseModel):
     """Tools configuration"""
 
@@ -70,6 +81,7 @@ class Config(BaseModel):
     llm: LLMConfig
     agent: AgentConfig
     tools: ToolsConfig
+    ocr: OCRConfig = Field(default_factory=OCRConfig)
 
     @classmethod
     def load(cls) -> "Config":
@@ -159,10 +171,22 @@ class Config(BaseModel):
             mcp=mcp_config,
         )
 
+        # Parse OCR configuration
+        ocr_data = data.get("ocr", {})
+        ocr_config = OCRConfig(
+            enabled=ocr_data.get("enabled", True),
+            api_key=ocr_data.get("api_key", data.get("api_key", "")),
+            api_base=ocr_data.get("api_base", "https://api.deepseek.com"),
+            model=ocr_data.get("model", "deepseek-chat"),
+            timeout=ocr_data.get("timeout", 60.0),
+            max_images_per_call=ocr_data.get("max_images_per_call", 5),
+        )
+
         return cls(
             llm=llm_config,
             agent=agent_config,
             tools=tools_config,
+            ocr=ocr_config,
         )
 
     @staticmethod

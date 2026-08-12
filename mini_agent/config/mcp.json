@@ -1,0 +1,16 @@
+{
+    "mcpServers": {
+        "memory": {
+            "description": "Memory - Knowledge graph memory system (long-term memory based on graph database)",
+            "type": "stdio",
+            "command": "E:\\AIPG\\nodejs\\node-v22.14.0-win-x64\\node.exe",
+            "args": [
+                "E:\\AIPG\\nodejs\\node-v22.14.0-win-x64\\node_modules\\@modelcontextprotocol\\server-memory\\dist\\index.js"
+            ],
+            "env": {
+                "MEMORY_FILE_PATH": "E:\\AIPG\\Mini-Agent\\memory_data\\memory.jsonl"
+            },
+            "disabled": false
+        }
+    }
+}
