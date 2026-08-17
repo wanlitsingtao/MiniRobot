@@ -1351,7 +1351,18 @@ if __name__ == "__main__":
 
     for attempt in range(1, max_retries + 1):
         try:
-            uvicorn.run(app, host="127.0.0.1", port=5002, log_level="warning")
+            # 禁用协议层 ping：uvicorn 默认 ws_ping_interval=20s / ws_ping_timeout=20s，
+            # 浏览器切后台/标签页冻结/电脑睡眠时 20 秒内回不了 pong，服务端会主动断开连接（1011），
+            # 导致正在执行的任务结果无法推送、前端频繁断线。前端已有应用层心跳（30s ping + 自动重连），
+            # 协议层 ping 纯属冗余，故关闭。
+            uvicorn.run(
+                app,
+                host="127.0.0.1",
+                port=5002,
+                log_level="warning",
+                ws_ping_interval=None,
+                ws_ping_timeout=None,
+            )
             break  # 正常启动，退出重试循环
         except Exception as e:
             error_text = str(e)

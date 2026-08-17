@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-08-11 19:21",
+  "last_updated": "2026-08-17 12:12",
   "user": {
     "name": "万里",
     "nickname": "wanli",
@@ -271,23 +271,19 @@
       ]
     },
     {
-      "session_id": "session-37",
-      "date": "2026-08-06 09:00",
-      "summary": "[Robot] web版仍然无法实现列表段落的虚拟样式名生成",
+      "session_id": "session-41",
+      "date": "2026-08-11 19:21",
+      "summary": "实施 OCR 预处理通道：图片文字提取与 Agent 推理分离，新增 OCR 专用客户端",
       "key_points": [
-        "用户讨论了: web版仍然无法实现列表段落的虚拟样式名生成",
-        "共113条消息，22步执行",
-        "来源: Robot Web Dashboard"
-      ]
-    },
-    {
-      "session_id": "session-38",
-      "date": "2026-08-06 09:43",
-      "summary": "[Robot] 针对段落列表虚拟样式处理，现在所有版本存在一个问题：如果已经被识别为段落列表的虚拟样式，在样式映射中进行了映射之后，就按照映射的格式进行转换，这部分文本不...",
-      "key_points": [
-        "用户讨论了: 针对段落列表虚拟样式处理，现在所有版本存在一个问题：如果已经被识别为段落列表的虚拟样式，在样式映射中进行了映射之后，就按照映射的格式进行转换，这部分文本不...",
-        "共39条消息，18步执行",
-        "来源: Robot Web Dashboard"
+        "诊断 Robot 图片文字解析质量差的原因：多模态+推理混杂在同一 LLM 调用中，vision 能力弱",
+        "方案：图片先经 OCR 专用通道（DeepSeek-chat Vision）提取纯文本，再交给 Agent 推理",
+        "新建 mini_agent/llm/ocr_client.py：专用 OCR 客户端，temperature=0，批量处理，失败自动回退",
+        "config.yaml 新增 ocr 配置节（model: deepseek-chat, timeout: 60s, max_images_per_call: 5）",
+        "config.py 新增 OCRConfig 类及解析逻辑",
+        "server.py 改造图片处理链路：OCR 成功则纯文本注入，失败则回退多模态模式",
+        "确认 deepseek-v4-pro（推理）和 deepseek-chat（OCR Vision）当前均可连通",
+        "deepseek-chat 之前不好用是连通性问题，OCR 场景下需求不同（看图写字 vs 复杂推理）",
+        "exmsys 心理咨询技能 115 题已入库，9 条问题（4条截断+5条无答案）待 OCR 改善后重新导入验证"
       ]
     },
     {
@@ -412,12 +408,13 @@
     },
     {
       "session_id": "session-51",
-      "date": "2026-08-06 16:20",
+      "date": "2026-08-17 11:03",
       "summary": "[Robot] 你记得我们今天都做了哪些事情吗？",
       "key_points": [
         "用户讨论了: 你记得我们今天都做了哪些事情吗？",
-        "共14条消息，6步执行",
-        "完成事项1: 修复的代码、达成的共识，现在都必须靠您自己回忆",
+        "共129条消息，61步执行",
+        "完成事项1: 修复推到 GitHub**",
+        "完成事项2: 删除**（DNS 都解析不了） |",
         "来源: Robot Web Dashboard"
       ]
     },
@@ -479,19 +476,25 @@
       ]
     },
     {
-      "session_id": "session-41",
-      "date": "2026-08-11 19:21",
-      "summary": "实施 OCR 预处理通道：图片文字提取与 Agent 推理分离，新增 OCR 专用客户端",
+      "session_id": "session-42",
+      "date": "2026-08-12 09:39",
+      "summary": "[Robot] git.exe push --progress  -- \"origin\" \"main:main\"",
       "key_points": [
-        "诊断 Robot 图片文字解析质量差的原因：多模态+推理混杂在同一 LLM 调用中，vision 能力弱",
-        "方案：图片先经 OCR 专用通道（DeepSeek-chat Vision）提取纯文本，再交给 Agent 推理",
-        "新建 mini_agent/llm/ocr_client.py：专用 OCR 客户端，temperature=0，批量处理，失败自动回退",
-        "config.yaml 新增 ocr 配置节（model: deepseek-chat, timeout: 60s, max_images_per_call: 5）",
-        "config.py 新增 OCRConfig 类及解析逻辑",
-        "server.py 改造图片处理链路：OCR 成功则纯文本注入，失败则回退多模态模式",
-        "确认 deepseek-v4-pro（推理）和 deepseek-chat（OCR Vision）当前均可连通",
-        "deepseek-chat 之前不好用是连通性问题，OCR 场景下需求不同（看图写字 vs 复杂推理）",
-        "exmsys 心理咨询技能 115 题已入库，9 条问题（4条截断+5条无答案）待 OCR 改善后重新导入验证"
+        "用户讨论了: git.exe push --progress  -- \"origin\" \"main:main\"",
+        "共94条消息，42步执行",
+        "完成事项1: 创建 `.gitignore` | 排除了 `data/exmsys.db` 及所有备份数据库文件 |",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-42",
+      "date": "2026-08-17 12:12",
+      "summary": "[Robot] pub版本可以了，但是dev版本还是有问题，dev版本的secrets配置如下：",
+      "key_points": [
+        "用户讨论了: pub版本可以了，但是dev版本还是有问题，dev版本的secrets配置如下：",
+        "共99条消息，49步执行",
+        "完成事项1: 删除/写错），pooler 找不到这个 tenant",
+        "来源: Robot Web Dashboard"
       ]
     }
   ],
