@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-08-17 12:12",
+  "last_updated": "2026-08-19 22:34",
   "user": {
     "name": "万里",
     "nickname": "wanli",
@@ -287,13 +287,23 @@
       ]
     },
     {
-      "session_id": "session-39",
-      "date": "2026-08-06 10:06",
-      "summary": "[Robot] 针对段落列表虚拟样式处理，现在所有版本存在一个问题：如果已经被识别为段落列表的虚拟样式，在样式映射中进行了映射之后，就按照映射的格式进行转换，这部分文本不...",
+      "session_id": "session-42",
+      "date": "2026-08-17 15:11",
+      "summary": "检查robot的服务，总是频繁断掉，影响任务执行。",
       "key_points": [
-        "用户讨论了: 针对段落列表虚拟样式处理，现在所有版本存在一个问题：如果已经被识别为段落列表的虚拟样式，在样式映射中进行了映射之后，就按照映射的格式进行转换，这部分文本不...",
-        "共126条消息，44步执行",
-        "来源: Robot Web Dashboard"
+        "用户讨论了: 检查robot的服务，总是频繁断掉，影响任务执行。",
+        "会话时长: 382分钟，共109条消息",
+        "Agent steps: N/A"
+      ]
+    },
+    {
+      "session_id": "session-43",
+      "date": "2026-08-19 20:29",
+      "summary": "robot的对话保存功能真是要命，怎么又只能保存最后一次对话了？一个会话中只能保存最后一次对话，之前的全没了。修复问题，暂时不用去回复历史对话，浪费我的t...",
+      "key_points": [
+        "用户讨论了: robot的对话保存功能真是要命，怎么又只能保存最后一次对话了？一个会话中只能保存最后一次对话，之前的全没了。修复问题，暂时不用去回复历史对话，浪费我的t...",
+        "会话时长: 2129分钟，共91条消息",
+        "Agent steps: N/A"
       ]
     },
     {
@@ -488,12 +498,23 @@
     },
     {
       "session_id": "session-42",
-      "date": "2026-08-17 12:12",
+      "date": "2026-08-19 22:34",
       "summary": "[Robot] pub版本可以了，但是dev版本还是有问题，dev版本的secrets配置如下：",
       "key_points": [
         "用户讨论了: pub版本可以了，但是dev版本还是有问题，dev版本的secrets配置如下：",
-        "共99条消息，49步执行",
-        "完成事项1: 删除/写错），pooler 找不到这个 tenant",
+        "共76条消息，11步执行",
+        "完成事项1: 完成，语法检查通过，临时脚本已清理",
+        "来源: Robot Web Dashboard"
+      ]
+    },
+    {
+      "session_id": "session-43",
+      "date": "2026-08-18 09:03",
+      "summary": "[Robot] pub版本今天怎么又不好用了，secrets配置如下：",
+      "key_points": [
+        "用户讨论了: pub版本今天怎么又不好用了，secrets配置如下：",
+        "共53条消息，23步执行",
+        "结果摘要: 找到原因了。**pub 版不是代码坏了，是你这次改 secrets 时把最关键的一行 `DATABASE_URL` 删掉了。**  ## 根因  你现在 pub 的 secrets 是：  ```toml USE_SUPABASE = true #BACKEND_URL = \"https://wordstyle-backend.onrender.com\"  [supabase] url = \"ht...",
         "来源: Robot Web Dashboard"
       ]
     }

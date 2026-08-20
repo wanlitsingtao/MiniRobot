@@ -52,6 +52,7 @@
 {"type":"entity","name":"Robot 界面实时工具执行展示","entityType":"bugfix","observations":["2026-05-26 修复: 工具执行过程中不显示中间过程的bug","问题根因: (1) showStepProgress 中步骤详情默认折叠(display:none)，用户看不到中间状态 (2) 后端一次性推送大量消息，浏览器批量渲染 (3) 缺少工具参数和结果展示，用户不知道工具在做什么","修复目标: 实时逐步展示每个工具的执行过程，包括参数预览和结果摘要"]}
 {"type":"entity","name":"Robot 实时展示修复——server.py 改动","entityType":"bugfix","observations":["tool_start 新增携带 arguments(参数预览) 字段，截取参数的前80字符","tool_end 新增携带 result(结果摘要) 字段，截取结果前200字符","新增 step_total 字段告知本轮工具总数","每个工具执行前后添加 asyncio.sleep(0.01) 10ms延迟让浏览器有时间渲染"]}
 {"type":"entity","name":"Robot 实时展示修复——index.html 改动","entityType":"bugfix","observations":["showStepProgress 默认展开步骤详情(display:block)而非折叠(display:none)","每个工具项新增 step-tool-args 区域显示输入的参数","工具完成时动态添加 step-tool-result 行显示执行结果摘要","ensureStepPanelExpanded 改为只展开最新步骤，老的保持折叠","completeCurrentStep 完成时图标由🔧→✅，并自动折叠刚完成的步骤","collapseStepPanel 修复控制条点击时的事件冒泡问题"]}
+{"type":"entity","name":"test_entity","entityType":"test","observations":["Test observation for pytest"]}
 {"type":"relation","from":"Mini-Agent 页面交互界面","to":"dashboard/index.html","relationType":"包含主界面"}
 {"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/web_server.py","relationType":"包含后端服务器"}
 {"type":"relation","from":"Mini-Agent 页面交互界面","to":"workdir/server_fastapi.py","relationType":"包含后端服务器"}

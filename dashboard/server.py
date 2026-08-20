@@ -135,6 +135,68 @@ def _extract_clean_messages(agent, final_answer: str = None) -> list:
     
     return msgs
 
+def _restore_agent_messages(agent, conv_data: dict):
+    """从会话数据恢复 agent.messages（保留 system 消息）
+
+    Robot 每个 WebSocket 连接对应独立 Agent，重连后需从文件恢复对话历史。
+    恢复时保留 system 消息，避免 Agent 丢失系统提示词导致后续行为异常。
+    """
+    # 保留 system 消息（Agent 初始化时 messages[0] 是 system prompt）
+    system_msgs = [m for m in agent.messages if m.role == "system"]
+    agent.messages = system_msgs.copy()
+
+    for msg in conv_data.get("messages", []):
+        role = msg.get("role", "")
+        content = msg.get("content", "")
+        if not isinstance(content, str):
+            continue
+        # 跳过自动摘要，不恢复（这些是中间执行过程摘要，不是对话内容）
+        if content.startswith("[Assistant Execution Summary]"):
+            continue
+        if role == "user":
+            agent.add_user_message(content)
+        elif role == "assistant":
+            agent.messages.append(Message(role="assistant", content=content))
+    return agent.messages
+
+def _merge_saved_messages(existing_msgs: list, new_msgs: list) -> list:
+    """合并新旧消息，防止重连后 agent 历史丢失导致覆盖已有完整会话
+
+    场景：WebSocket 频繁断开重连时，若 load_conv 恢复与用户发送消息发生竞态，
+    新 agent 的 messages 可能只包含最新一轮。此时 new_msgs 是"全新追加"的尾部，
+    而 existing_msgs 是旧完整历史，需要拼接而非覆盖。
+
+    策略：
+    - new_msgs 第一条 user 在 existing 中找不到 → 全新追加，直接拼接
+    - 找到 → 从该位置起 new_msgs 更完整，返回 existing[:idx] + new_msgs
+    """
+    if not existing_msgs:
+        return new_msgs
+    if not new_msgs:
+        return existing_msgs
+
+    # 取 new_msgs 第一条 user 消息作为锚点
+    first_user = None
+    for m in new_msgs:
+        if m.get("role") == "user":
+            first_user = m.get("content", "")
+            break
+    if first_user is None:
+        return existing_msgs
+
+    # 在 existing 中定位该 user 消息
+    idx = -1
+    for i, m in enumerate(existing_msgs):
+        if m.get("role") == "user" and m.get("content", "") == first_user:
+            idx = i
+            break
+
+    if idx == -1:
+        # new_msgs 是全新的（agent 丢失了历史），拼接旧历史 + 新消息
+        return existing_msgs + new_msgs
+    # new_msgs 从 idx 起更完整，保留 existing 前面的部分 + new_msgs
+    return existing_msgs[:idx] + new_msgs
+
 def load_conversation(conv_id: str) -> dict:
     """从 JSON 文件加载会话"""
     safe_id = _sanitize_id(conv_id)
@@ -206,6 +268,9 @@ def _auto_save_conv(agent, conv_id: str, final_answer: str = None):
             msgs = [{"role": "user", "content": "(空会话)"}]
         
         existing = load_conversation(conv_id)
+        # 【核心修复】合并已有消息，防止重连竞态导致 agent 历史丢失覆盖完整会话
+        if existing and existing.get("messages"):
+            msgs = _merge_saved_messages(existing["messages"], msgs)
         # 优先保留已有标题（可能已被重命名）
         if existing and existing.get("title") and existing["title"] != "未命名会话":
             title = existing["title"]
@@ -473,45 +538,30 @@ async def websocket_chat(ws: WebSocket):
                                     ocr_text_parts.append(ocr_result)
                                     print(f"[OCR] 成功: {len(img_paths)} 张图片 → {len(ocr_result)} 字符")
                                 except Exception as e:
-                                    print(f"[OCR] 失败: {e}，回退到多模态模式")
+                                    print(f"[OCR] 失败: {e}，降级为纯文本提示")
                                     ocr_failed = True
                         else:
-                            # OCR 客户端未初始化（配置关闭或密钥缺失），回退到多模态模式
+                            # OCR 客户端未初始化（配置关闭或密钥缺失），降级为纯文本提示
                             ocr_failed = True
 
                         if ocr_failed:
-                            # 回退：构建多模态 Message（保留旧行为作为兜底）
-                            import base64 as _b64
-                            content_blocks = []
+                            # 【修复】主 LLM 为纯文本模型（DeepSeek 等），不支持 image_url 内容类型。
+                            # 原「回退到多模态模式」会构造 image_url 消息发给主 LLM，导致 400 错误：
+                            #   "unknown variant image_url, expected text"
+                            # 因此 OCR 失败时降级为纯文本提示，绝不向主 LLM 发送图片内容。
+                            _missing = [img["filename"] for img in image_attachments
+                                        if not (UPLOAD_DIR / img["url"].lstrip("/uploads/")).exists()]
+                            _missing_note = f"（未找到图片：{', '.join(_missing)}）" if _missing else ""
+                            ocr_fallback_note = (
+                                "【图片文字提取失败】当前 OCR 通道未能识别上传图片中的文字，"
+                                "且主模型为纯文本模型，无法直接读取图片。"
+                                f"请直接以文字描述图片内容后重试。{_missing_note}"
+                            )
                             if user_text:
-                                content_blocks.append({"type": "text", "text": user_text})
+                                user_text = f"{user_text}\n\n{ocr_fallback_note}"
                             else:
-                                content_blocks.append({"type": "text", "text": "请分析以下图片"})
-
-                            for img in image_attachments:
-                                img_local_name = img["url"].lstrip("/uploads/")
-                                img_path = UPLOAD_DIR / img_local_name
-                                if img_path.exists():
-                                    img_bytes = img_path.read_bytes()
-                                    img_b64 = _b64.b64encode(img_bytes).decode("ascii")
-                                    ext = img_path.suffix.lower()
-                                    mime_map = {".png": "image/png", ".jpg": "image/jpeg",
-                                                ".jpeg": "image/jpeg", ".gif": "image/gif",
-                                                ".webp": "image/webp", ".bmp": "image/bmp"}
-                                    mime_type = mime_map.get(ext, "image/png")
-                                    content_blocks.append({
-                                        "type": "image_url",
-                                        "image_url": {
-                                            "url": f"data:{mime_type};base64,{img_b64}",
-                                            "detail": "high"
-                                        }
-                                    })
-                                else:
-                                    content_blocks.append({"type": "text", "text": f"[图片未找到] {img['filename']}"})
-
-                            _ocr_fallback_msg = Message(role="user", content=content_blocks)
-                            # 传入 run_agent_stream 时用此多模态消息
-                            multimodal_message = _ocr_fallback_msg
+                                user_text = ocr_fallback_note
+                            multimodal_message = None  # 纯文本模式，绝不发送 image_url
                         else:
                             # OCR 成功：将提取的文字注入到用户消息
                             ocr_text = "\n\n---\n\n".join(ocr_text_parts)
@@ -547,6 +597,16 @@ async def websocket_chat(ws: WebSocket):
                 if conv_id and conv_id != current_conv_id:
                     current_conv_id = conv_id
 
+                # 【核心修复】重连竞态保护：若 agent 尚未加载当前会话历史
+                # （重连后前端 load_conv 与用户发消息竞争，可能 message 先到），
+                # 此处先自动从文件恢复历史，避免后续保存时用只有一轮的消息覆盖完整会话。
+                if current_conv_id:
+                    user_msg_count = sum(1 for m in agent.messages if m.role == "user")
+                    if user_msg_count == 0:
+                        _conv_data = load_conversation(current_conv_id)
+                        if _conv_data and _conv_data.get("messages"):
+                            _restore_agent_messages(agent, _conv_data)
+
                 # 确认收到用户消息
                 await ws.send_text(json.dumps({
                     "type": "status",
@@ -578,21 +638,16 @@ async def websocket_chat(ws: WebSocket):
                 conv_id = msg_data.get("conv_id", "")
                 conv_data = load_conversation(conv_id)
                 if conv_data:
-                    # 清空当前 agent 消息
-                    agent.messages = []
-                    # 恢复消息到 agent（过滤掉 Assistant Execution Summary）
+                    # 【修复】恢复消息到 agent（保留 system 消息，过滤掉摘要）
+                    _restore_agent_messages(agent, conv_data)
                     clean_msgs = []
                     for msg in conv_data.get("messages", []):
                         role = msg.get("role", "")
                         content = msg.get("content", "")
                         if content and content.startswith("[Assistant Execution Summary]"):
                             continue  # 跳过自动摘要，不恢复
-                        if role == "user":
-                            agent.add_user_message(content)
-                            clean_msgs.append({"role": "user", "content": content})
-                        elif role == "assistant":
-                            agent.messages.append(Message(role="assistant", content=content))
-                            clean_msgs.append({"role": "assistant", "content": content})
+                        if role in ("user", "assistant"):
+                            clean_msgs.append({"role": role, "content": content})
                     current_conv_id = conv_id
                     current_conv_title = conv_data.get("title", "")
                     conv_title_for_save = current_conv_title
@@ -642,6 +697,11 @@ async def websocket_chat(ws: WebSocket):
                             title = msgs[0]["content"][:50] if msgs else "未命名会话"
                             current_conv_title = title
                     
+                    # 【核心修复】合并已有消息，防止 agent 历史丢失（重连竞态）覆盖完整会话
+                    existing = load_conversation(conv_id)
+                    if existing and existing.get("messages"):
+                        msgs = _merge_saved_messages(existing["messages"], msgs)
+
                     # 确保 msgs 中不含中间过程内容
                     save_conversation(conv_id, {
                         "title": title,
