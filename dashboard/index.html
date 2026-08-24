@@ -2328,26 +2328,52 @@ function showStepProgress(step, toolNames) {
   
   toolNames.forEach(t => {
     const item = document.createElement('div');
-    item.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px;border-bottom:1px solid var(--border-light);';
+    item.style.cssText = 'padding:6px 12px;font-size:12px;border-bottom:1px solid var(--border-light);';
     if (t === toolNames[toolNames.length - 1]) item.style.borderBottom = 'none';
     item.className = 'step-tool-item';
     item.dataset.tool = t;
-    item.innerHTML = '<span class="step-tool-icon" style="font-size:13px;flex-shrink:0;">⏳</span>' +
+    item.innerHTML = '<div style="display:flex;align-items:center;gap:8px;">' +
+      '<span class="step-tool-icon" style="font-size:13px;flex-shrink:0;">⏳</span>' +
       '<span class="step-tool-name" style="font-family:\'JetBrains Mono\',monospace;color:var(--text-secondary);flex:1;">' + escHtml(t) + '</span>' +
-      '<span class="step-tool-status" style="color:var(--text-muted);font-size:11px;">等待中...</span>';
+      '<span class="step-tool-status" style="color:var(--text-muted);font-size:11px;">等待中...</span>' +
+      '</div>';
     container.appendChild(item);
   });
   scrollToBottom();
 }
 
-// 更新工具状态
-function updateStepToolStatus(toolName, status, icon) {
+// 更新工具状态（可选传入参数 args 和结果 result 用于展示执行细节）
+function updateStepToolStatus(toolName, status, icon, args, result) {
   const item = document.querySelector('.step-tool-item[data-tool="' + toolName + '"]');
   if (!item) return;
   const iconEl = item.querySelector('.step-tool-icon');
   if (iconEl) iconEl.textContent = icon || '✅';
   const statusEl = item.querySelector('.step-tool-status');
   if (statusEl) statusEl.textContent = status;
+
+  // 显示参数（tool_start 时传入）
+  if (args) {
+    let argsEl = item.querySelector('.step-tool-args');
+    if (!argsEl) {
+      argsEl = document.createElement('div');
+      argsEl.className = 'step-tool-args';
+      argsEl.style.cssText = 'padding:2px 0 0 24px;font-size:11px;color:var(--text-muted);font-family:JetBrains Mono,monospace;word-break:break-all;line-height:1.5;';
+      item.appendChild(argsEl);
+    }
+    argsEl.textContent = '参数：' + args;
+  }
+
+  // 显示结果摘要（tool_end 时传入）
+  if (result) {
+    let resultEl = item.querySelector('.step-tool-result');
+    if (!resultEl) {
+      resultEl = document.createElement('div');
+      resultEl.className = 'step-tool-result';
+      resultEl.style.cssText = 'padding:2px 0 0 24px;font-size:11px;color:var(--text-secondary);word-break:break-all;line-height:1.5;white-space:pre-wrap;';
+      item.appendChild(resultEl);
+    }
+    resultEl.textContent = result;
+  }
 }
 
 // 移除当前步骤面板（完成后的步骤直接消失）
@@ -2659,11 +2685,11 @@ function handleWSMessage(data) {
       break;
 
     case 'tool_start':
-      updateStepToolStatus(data.tool, '执行中...', '⏳');
+      updateStepToolStatus(data.tool, '执行中...', '⏳', data.args || '', null);
       break;
 
     case 'tool_end':
-      updateStepToolStatus(data.tool, data.success ? '✅ 完成' : '❌ 失败', data.success ? '✅' : '❌');
+      updateStepToolStatus(data.tool, data.success ? '✅ 完成' : '❌ 失败', data.success ? '✅' : '❌', null, data.result || '');
       break;
 
     case 'step_end':

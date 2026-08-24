@@ -176,13 +176,15 @@ class OpenAIClient(LLMClientBase):
                         )
                     assistant_msg["tool_calls"] = tool_calls_list
 
-                # IMPORTANT: Add reasoning_details if thinking is present
-                # This is CRITICAL for Interleaved Thinking to work properly!
-                # The complete response_message (including reasoning_details) must be
-                # preserved in Message History and passed back to the model in the next turn.
-                # This ensures the model's chain of thought is not interrupted.
+                # IMPORTANT: Pass back reasoning_content for thinking-mode models.
+                # DeepSeek (deepseek-v4-pro / deepseek-reasoner) requires the previous
+                # turn's reasoning_content to be passed back in multi-turn conversations,
+                # otherwise it returns 400:
+                #   "The reasoning_content in the thinking mode must be passed back to the API."
+                # NOTE: The correct field name is "reasoning_content" (NOT OpenAI o1's
+                # "reasoning_details", which DeepSeek does not recognize).
                 if msg.thinking:
-                    assistant_msg["reasoning_details"] = [{"text": msg.thinking}]
+                    assistant_msg["reasoning_content"] = msg.thinking
 
                 # IMPORTANT: OpenAI/DeepSeek API requires assistant messages to have
                 # either 'content' or 'tool_calls'. If both are missing (e.g., LLM
@@ -241,13 +243,22 @@ class OpenAIClient(LLMClientBase):
         # Extract text content
         text_content = message.content or ""
 
-        # Extract thinking content from reasoning_details
+        # Extract thinking content.
+        # DeepSeek (deepseek-v4-pro / deepseek-reasoner) returns reasoning in a
+        # "reasoning_content" field (a plain string, exposed via model_extra).
+        # OpenAI o1 models instead use "reasoning_details" (a list of blocks).
+        # Support both field names for compatibility.
         thinking_content = ""
-        if hasattr(message, "reasoning_details") and message.reasoning_details:
-            # reasoning_details is a list of reasoning blocks
-            for detail in message.reasoning_details:
-                if hasattr(detail, "text"):
-                    thinking_content += detail.text
+        rc = getattr(message, "reasoning_content", None)
+        if rc:
+            thinking_content = rc if isinstance(rc, str) else str(rc)
+        else:
+            details = getattr(message, "reasoning_details", None)
+            if details:
+                # reasoning_details is a list of reasoning blocks
+                for detail in details:
+                    if hasattr(detail, "text"):
+                        thinking_content += detail.text
 
         # Extract tool calls
         tool_calls = []

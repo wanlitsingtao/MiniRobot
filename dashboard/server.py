@@ -95,6 +95,10 @@ def _extract_clean_messages(agent, final_answer: str = None) -> list:
     
     for m in agent.messages:
         content = m.content or ""
+        # 统一为字符串：多模态 list content（图片 blocks）转为 JSON 字符串，
+        # 否则下面的 content.startswith 会抛 "'list' object has no attribute 'startswith'"
+        if not isinstance(content, str):
+            content = json.dumps(content, ensure_ascii=False)
         
         # 跳过系统消息
         if m.role == "system":
@@ -437,9 +441,43 @@ async def websocket_chat(ws: WebSocket):
                 await asyncio.sleep(25)
                 await ws.send_text(json.dumps({"type": "ping"}))
             except Exception:
+                # 连接已断开（如系统屏保触发休眠、网络断开）：设置取消事件，
+                # 让正在执行的 agent 在下一个检查点尽快停止，避免无人接收时继续空转浪费额度。
+                cancel_event.set()
                 break
 
     keepalive_task = asyncio.create_task(keepalive())
+
+    # 【P0-1 修复】消息队列 + 独立接收任务
+    # 原实现 `while True: await ws.receive_text()` 在 message 分支调用 run_agent_stream 时会阻塞，
+    # 导致 stop 信号无法被及时读取，只能等 agent 自然结束。改为独立接收任务后，
+    # stop 信号与客户端断开能即时设置 cancel_event，让执行中的 agent 在下个检查点停止。
+    msg_queue = asyncio.Queue()
+
+    async def receiver():
+        while True:
+            try:
+                data = await ws.receive_text()
+            except WebSocketDisconnect:
+                # 客户端断开（如系统屏保触发浏览器休眠）：立即设置取消事件，
+                # 让仍在执行的 agent 尽快在检查点停止，避免无人接收时继续空转浪费额度。
+                cancel_event.set()
+                await msg_queue.put(None)  # 断开信号
+                return
+            except Exception:
+                cancel_event.set()
+                await msg_queue.put(None)
+                return
+            try:
+                msg_data = json.loads(data)
+            except Exception:
+                continue
+            # stop 信号即时生效，不等主循环调度（主循环可能正阻塞在 run_agent_stream）
+            if msg_data.get("type") == "stop":
+                cancel_event.set()
+            await msg_queue.put(msg_data)
+
+    receiver_task = asyncio.create_task(receiver())
 
     try:
         # 发送连接成功消息
@@ -466,12 +504,19 @@ async def websocket_chat(ws: WebSocket):
         }))
 
         while True:
-            data = await ws.receive_text()
-            msg_data = json.loads(data)
+            item = await msg_queue.get()
+            if item is None:
+                # 客户端断开信号（receiver 捕获 WebSocketDisconnect 后放入 None）
+                print(f"[WS] 客户端 {session_id} 断开连接")
+                # 断开时自动保存（原来依赖 except WebSocketDisconnect，现已失效）
+                if current_conv_id:
+                    _auto_save_conv(agent, current_conv_id)
+                break
+            msg_data = item
             msg_type = msg_data.get("type", "")
 
             if msg_type == "stop":
-                """中断当前 Agent 执行"""
+                """中断当前 Agent 执行（cancel_event 已在 receiver 中即时设置）"""
                 cancel_event.set()
                 await ws.send_text(json.dumps({
                     "type": "status",
@@ -644,6 +689,8 @@ async def websocket_chat(ws: WebSocket):
                     for msg in conv_data.get("messages", []):
                         role = msg.get("role", "")
                         content = msg.get("content", "")
+                        if not isinstance(content, str):
+                            content = json.dumps(content, ensure_ascii=False)
                         if content and content.startswith("[Assistant Execution Summary]"):
                             continue  # 跳过自动摘要，不恢复
                         if role in ("user", "assistant"):
@@ -828,6 +875,11 @@ async def websocket_chat(ws: WebSocket):
         try:
             await keepalive_task
         except asyncio.CancelledError:
+            pass
+        receiver_task.cancel()
+        try:
+            await receiver_task
+        except (asyncio.CancelledError, Exception):
             pass
         await sessions.cleanup(session_id)
 
@@ -1224,11 +1276,18 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
             func_name = tool_call.function.name
             arguments = tool_call.function.arguments
 
-            # 推送单个工具开始
+            # 推送单个工具开始（含参数，让用户看到具体在做什么）
+            try:
+                args_str = json.dumps(arguments, ensure_ascii=False)
+                if len(args_str) > 200:
+                    args_str = args_str[:200] + "..."
+            except Exception:
+                args_str = ""
             try:
                 await ws.send_text(json.dumps({
                     "type": "tool_start",
                     "tool": func_name,
+                    "args": args_str,
                     "step": step
                 }))
             except Exception:
@@ -1257,12 +1316,19 @@ async def run_agent_stream(agent, ws, user_text, conv_id=None, cancel_event: asy
                     result_content = f"{type(e).__name__}: {str(e)}"
                     result_success = False
 
-            # 推送工具完成状态
+            # 推送工具完成状态（含结果摘要，让用户看到执行结果）
+            try:
+                result_preview = str(result_content)
+                if len(result_preview) > 300:
+                    result_preview = result_preview[:300] + "..."
+            except Exception:
+                result_preview = ""
             try:
                 await ws.send_text(json.dumps({
                     "type": "tool_end",
                     "tool": func_name,
                     "success": result_success,
+                    "result": result_preview,
                     "step": step
                 }))
             except Exception:

@@ -70,6 +70,35 @@ class RetryExhaustedError(Exception):
         super().__init__(f"Retry failed after {attempts} attempts. Last error: {str(last_exception)}")
 
 
+def is_retryable_exception(e: Exception) -> bool:
+    """判断异常是否值得重试。
+
+    确定性失败（4xx 客户端错误，除 429 限流外）重试无意义，只会浪费时间和额度：
+    - 400 Bad Request（请求格式错误，如 reasoning_content / image_url 格式问题）
+    - 401 Unauthorized（密钥无效）
+    - 403 Forbidden（权限不足）
+    - 404 Not Found
+    - 422 Unprocessable Entity
+
+    可重试：
+    - 429 Rate Limit（限流，稍后重试可能成功）
+    - 5xx（服务端临时错误）
+    - 网络超时 / 连接错误（无 status_code 属性，默认重试）
+
+    使用 duck typing 检测 status_code 属性（openai/anthropic 的 APIStatusError 均有该字段），
+    避免 retry 模块直接依赖具体 SDK，保持通用性。
+    """
+    status = getattr(e, "status_code", None)
+    if status is not None and isinstance(status, int):
+        # 429 限流和 5xx 服务端错误 → 可重试
+        if status == 429 or status >= 500:
+            return True
+        # 其余 4xx 客户端错误 → 确定性失败，不重试
+        return False
+    # 无 status_code（网络超时、连接错误等）→ 默认重试
+    return True
+
+
 def async_retry(
     config: RetryConfig | None = None,
     on_retry: Callable[[Exception, int], None] | None = None,
@@ -106,6 +135,15 @@ def async_retry(
 
                 except config.retryable_exceptions as e:
                     last_exception = e
+
+                    # 确定性失败（400/401/403/404/422 等）不重试，立即抛出原始异常，
+                    # 避免 4 次无意义重试 + 指数退避浪费时间和 API 额度。
+                    if not is_retryable_exception(e):
+                        logger.warning(
+                            f"Function {func.__name__} failed with non-retryable error "
+                            f"(status={getattr(e, 'status_code', None)}): {e}"
+                        )
+                        raise
 
                     # If this is the last attempt, don't retry
                     if attempt >= config.max_retries:

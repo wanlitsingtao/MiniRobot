@@ -41,9 +41,9 @@ workspace/
 .DS_Store
 Thumbs.db
 
-# Config (contains API keys)
-config.yaml
-mcp.json
+# Config (contains API keys) — 使用 ** 递归模式覆盖所有子目录
+**/config.yaml
+**/mcp.json
 
 # test file
 demo.py
