@@ -77,17 +77,22 @@ def _extract_clean_messages(agent, final_answer: str = None) -> list:
     """
     msgs = []
     pending_user = None
-    pending_assistants = []  # 收集连续的 assistant 消息
+    pending_assistants = []  # 收集连续的 assistant 消息（(content, thinking) 元组）
     
     def _flush_assistants():
         """折叠连续的 assistant 消息，只保留最后一条有实质内容的"""
         nonlocal pending_assistants
         if pending_assistants:
             # 从后往前找第一条有实质内容的消息（跳过 "（工具调用）"）
-            for content in reversed(pending_assistants):
+            for content, thinking in reversed(pending_assistants):
                 stripped = content.strip() if content else ""
                 if stripped and stripped != "（工具调用）":
-                    msgs.append({"role": "assistant", "content": stripped})
+                    entry = {"role": "assistant", "content": stripped}
+                    # 保留 reasoning_content（thinking），否则重连后 DeepSeek 思考模式
+                    # 会因缺失 reasoning_content 而报 400
+                    # Always save thinking field (even empty) for reasoning_content round-trip
+                    entry["thinking"] = thinking
+                    msgs.append(entry)
                     pending_assistants = []
                     return
             # 全是工具调用，不保存任何 assistant（user 消息也跳过，保持简洁）
@@ -123,7 +128,8 @@ def _extract_clean_messages(agent, final_answer: str = None) -> list:
             if pending_user is not None:
                 msgs.append({"role": "user", "content": pending_user})
                 pending_user = None
-            pending_assistants.append(content)
+            thinking = getattr(m, "thinking", None) or ""
+            pending_assistants.append((content, thinking))
     
     # 处理末尾未配对的 user 消息
     if pending_user is not None:
@@ -160,7 +166,12 @@ def _restore_agent_messages(agent, conv_data: dict):
         if role == "user":
             agent.add_user_message(content)
         elif role == "assistant":
-            agent.messages.append(Message(role="assistant", content=content))
+            # 恢复 reasoning_content（thinking），否则 DeepSeek 思考模式会在重连后
+            # 因缺失 reasoning_content 而报 400
+            # Preserve "" (empty string) consistently rather than collapsing to None,
+            # so the reasoning_content round-trip stays intact for thinking-mode models.
+            thinking = msg.get("thinking", "")
+            agent.messages.append(Message(role="assistant", content=content, thinking=thinking))
     return agent.messages
 
 def _merge_saved_messages(existing_msgs: list, new_msgs: list) -> list:
@@ -371,6 +382,7 @@ async def init_agent_for_ws():
         api_base=config.llm.api_base,
         model=config.llm.model,
         retry_config=retry_cfg,
+        enable_thinking=config.llm.enable_thinking,
     )
 
     # 创建 Agent
