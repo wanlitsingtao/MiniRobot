@@ -27,6 +27,13 @@ class LLMConfig(BaseModel):
     model: str = "MiniMax-M2.5"
     provider: str = "anthropic"  # "anthropic" or "openai"
     retry: RetryConfig = Field(default_factory=RetryConfig)
+    # 是否启用思考模式（reasoning_content）。
+    # 默认 True（开启），用于编程/复杂推理任务。
+    # 已修复消息摘要逻辑（agent.py _summarize_messages）：摘要时保留最近 N 轮
+    # 的完整 assistant 消息（含 reasoning_content），仅压缩更早历史，
+    # 从而满足 DeepSeek 思考模式"每轮原样回传 reasoning_content"的要求，避免 400。
+    # 若无需内部推理（纯指令类任务），可设为 false 以省 token。
+    enable_thinking: bool = True
 
 
 class AgentConfig(BaseModel):
@@ -139,6 +146,7 @@ class Config(BaseModel):
             model=data.get("model", "MiniMax-M2.5"),
             provider=data.get("provider", "anthropic"),
             retry=retry_config,
+            enable_thinking=data.get("enable_thinking", True),
         )
 
         # Parse Agent configuration

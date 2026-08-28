@@ -17,9 +17,20 @@ class OpenAIClient(LLMClientBase):
     """LLM client using OpenAI's protocol.
 
     This client uses the official OpenAI SDK and supports:
-    - Reasoning content (via reasoning_split=True)
+    - Reasoning content (configurable via enable_thinking; ENABLED by default)
     - Tool calling
     - Retry logic
+
+    NOTE on thinking mode: DeepSeek-style models (deepseek-v4-pro / deepseek-reasoner)
+    return a `reasoning_content` field and REQUIRE it to be passed back unchanged on
+    every subsequent multi-turn request, otherwise the API rejects with 400
+    ("reasoning_content in the thinking mode must be passed back"). This is satisfied
+    by (1) always passing back `msg.thinking` as `reasoning_content` in the request,
+    and (2) the agent's message-history summarization preserving the most recent N
+    rounds verbatim (including reasoning_content) so the field is never dropped.
+
+    Thinking mode is ENABLED by default for programming/complex-reasoning tasks.
+    For pure instruction-following tasks it can be disabled to save tokens.
     """
 
     def __init__(
@@ -28,6 +39,7 @@ class OpenAIClient(LLMClientBase):
         api_base: str = "https://api.minimaxi.com/v1",
         model: str = "MiniMax-M2.5",
         retry_config: RetryConfig | None = None,
+        enable_thinking: bool = True,
     ):
         """Initialize OpenAI client.
 
@@ -36,8 +48,13 @@ class OpenAIClient(LLMClientBase):
             api_base: Base URL for the API (default: MiniMax OpenAI endpoint)
             model: Model name to use (default: MiniMax-M2.5)
             retry_config: Optional retry configuration
+            enable_thinking: Whether to enable thinking/reasoning mode.
+                Defaults to True (enabled) for programming/complex-reasoning tasks.
+                When True, the client passes `thinking={"type": "enabled"}` to the
+                API and passes back each assistant message's `reasoning_content`.
         """
         super().__init__(api_key, api_base, model, retry_config)
+        self.enable_thinking = enable_thinking
 
         # Initialize OpenAI client with explicit timeouts
         # Default httpx timeout is 300s — way too long; we set aggressive timeouts.
@@ -76,9 +93,15 @@ class OpenAIClient(LLMClientBase):
         params = {
             "model": self.model,
             "messages": api_messages,
-            # Enable reasoning_split to separate thinking content
-            "extra_body": {"reasoning_split": True},
         }
+
+        # Thinking-mode control.
+        # ENABLED by default: the agent's summarization now preserves recent rounds
+        # verbatim (incl. reasoning_content), satisfying DeepSeek's passback requirement.
+        if self.enable_thinking:
+            params["extra_body"] = {"thinking": {"type": "enabled"}}
+        else:
+            params["extra_body"] = {"thinking": {"type": "disabled"}}
 
         if tools:
             params["tools"] = self._convert_tools(tools)
@@ -183,8 +206,13 @@ class OpenAIClient(LLMClientBase):
                 #   "The reasoning_content in the thinking mode must be passed back to the API."
                 # NOTE: The correct field name is "reasoning_content" (NOT OpenAI o1's
                 # "reasoning_details", which DeepSeek does not recognize).
-                if msg.thinking:
-                    assistant_msg["reasoning_content"] = msg.thinking
+                # When thinking mode is enabled, EVERY assistant message must carry a
+                # reasoning_content field (even an empty string). Missing it on any
+                # assistant message (summary messages, restored messages, intermittent
+                # empty responses) triggers the 400 above. When disabled, never add it
+                # so a stale field from a previous session does not leak through.
+                if self.enable_thinking:
+                    assistant_msg["reasoning_content"] = msg.thinking or ""
 
                 # IMPORTANT: OpenAI/DeepSeek API requires assistant messages to have
                 # either 'content' or 'tool_calls'. If both are missing (e.g., LLM
@@ -335,7 +363,7 @@ class OpenAIClient(LLMClientBase):
 
         return LLMResponse(
             content=text_content,
-            thinking=thinking_content if thinking_content else None,
+            thinking=thinking_content if thinking_content else ("" if self.enable_thinking else None),
             tool_calls=tool_calls if tool_calls else None,
             finish_reason="stop",  # OpenAI doesn't provide finish_reason in the message
             usage=usage,

@@ -77,11 +77,13 @@ class Agent:
         max_steps: int = 1000,
         workspace_dir: str = "./workspace",
         token_limit: int = 80000,  # Summary triggered when tokens exceed this value
+        keep_recent_rounds: int = 2,  # Recent N rounds preserved verbatim (incl. reasoning_content)
     ):
         self.llm = llm_client
         self.tools = {tool.name: tool for tool in tools}
         self.max_steps = max_steps
         self.token_limit = token_limit
+        self.keep_recent_rounds = keep_recent_rounds
         self.workspace_dir = Path(workspace_dir)
         # Cancellation event for interrupting agent execution (set externally, e.g., by Esc key)
         self.cancel_event: Optional[asyncio.Event] = None
@@ -202,17 +204,25 @@ class Agent:
         return int(total_chars / 2.5)
 
     async def _summarize_messages(self):
-        """Message history summarization: summarize conversations between user messages when tokens exceed limit
+        """Message history summarization: summarize older conversation rounds when tokens exceed limit
 
         Strategy (Agent mode):
-        - Keep all user messages (these are user intents)
-        - Summarize content between each user-user pair (agent execution process)
-        - If last round is still executing (has agent/tool messages but no next user), also summarize
-        - Structure: system -> user1 -> summary1 -> user2 -> summary2 -> user3 -> summary3 (if executing)
+        - Summarize OLDER rounds (between user-user pairs) into compact summaries
+        - Preserve the most recent N rounds VERBATIM (user + assistant incl. reasoning_content + tool)
+          so that thinking-mode models (e.g. DeepSeek) still have the reasoning_content they
+          require to be passed back in multi-turn conversations.
+        - Structure: system -> user1 -> summary1 -> ... -> userK -> summaryK
+                    -> (recent rounds preserved verbatim: user + assistant + tool + ...)
 
         Summary is triggered when EITHER:
         - Local token estimation exceeds limit
         - API reported total_tokens exceeds limit
+
+        IMPORTANT: DeepSeek thinking mode requires every assistant message's reasoning_content
+        to be passed back verbatim. Dropping all assistant messages (as the previous strategy did)
+        triggers a 400 "reasoning_content must be passed back" error. Preserving the recent rounds
+        (which end with the current in-progress turn) satisfies this requirement while still
+        compacting the older history.
         """
         # Skip check if we just completed a summary (wait for next LLM call to update api_total_tokens)
         if self._skip_next_token_check:
@@ -221,10 +231,17 @@ class Agent:
 
         estimated_tokens = self._estimate_tokens()
 
-        # Check both local estimation and API reported tokens
-        should_summarize = estimated_tokens > self.token_limit or self.api_total_tokens > self.token_limit
+        # Prefer API reported tokens (the REAL value from the model's own tokenizer)
+        # over the local estimate. The local estimate uses cl100k_base which over-counts
+        # for DeepSeek-style models, causing redundant summarization. Redundant
+        # summarization risks dropping reasoning_content and triggering 400 errors in
+        # thinking mode. Only fall back to local estimate when API reported is unavailable.
+        if self.api_total_tokens > 0:
+            should_summarize = self.api_total_tokens > self.token_limit
+        else:
+            should_summarize = estimated_tokens > self.token_limit
 
-        # If neither exceeded, no summary needed
+        # If not exceeded, no summary needed
         if not should_summarize:
             return
 
@@ -241,21 +258,25 @@ class Agent:
             _safe_print(f"{Colors.BRIGHT_YELLOW}⚠️  Insufficient messages, cannot summarize{Colors.RESET}")
             return
 
+        num_rounds = len(user_indices)
+        # Number of recent rounds to preserve verbatim (must be >= 1 so the current
+        # turn's reasoning_content is always retained for the next LLM call).
+        keep = max(1, self.keep_recent_rounds)
+        keep = min(keep, num_rounds)  # can't keep more rounds than exist
+        summarize_rounds = num_rounds - keep  # number of older rounds to summarize
+
         # Build new message list
         new_messages = [self.messages[0]]  # Keep system prompt
         summary_count = 0
 
-        # Iterate through each user message and summarize the execution process after it
-        for i, user_idx in enumerate(user_indices):
+        # Summarize older rounds: keep user message + compact summary of execution process
+        for i in range(summarize_rounds):
+            user_idx = user_indices[i]
             # Add current user message
             new_messages.append(self.messages[user_idx])
 
-            # Determine message range to summarize
-            # If last user, go to end of message list; otherwise to before next user
-            if i < len(user_indices) - 1:
-                next_user_idx = user_indices[i + 1]
-            else:
-                next_user_idx = len(self.messages)
+            # Determine message range to summarize (up to before next user)
+            next_user_idx = user_indices[i + 1] if i + 1 < num_rounds else len(self.messages)
 
             # Extract execution messages for this round
             execution_messages = self.messages[user_idx + 1 : next_user_idx]
@@ -271,6 +292,11 @@ class Agent:
                     new_messages.append(summary_message)
                     summary_count += 1
 
+        # Preserve the most recent `keep` rounds verbatim (including assistant reasoning_content
+        # and tool results) so the current in-progress turn can be continued by the model.
+        first_preserved_idx = user_indices[summarize_rounds]
+        new_messages.extend(self.messages[first_preserved_idx:])
+
         # Replace message list
         self.messages = new_messages
 
@@ -280,7 +306,7 @@ class Agent:
 
         new_tokens = self._estimate_tokens()
         _safe_print(f"{Colors.BRIGHT_GREEN}✓ Summary completed, local tokens: {estimated_tokens} → {new_tokens}{Colors.RESET}")
-        _safe_print(f"{Colors.DIM}  Structure: system + {len(user_indices)} user messages + {summary_count} summaries{Colors.RESET}")
+        _safe_print(f"{Colors.DIM}  Structure: system + {summarize_rounds} summarized rounds ({summary_count} summaries) + {keep} recent round(s) preserved verbatim{Colors.RESET}")
         _safe_print(f"{Colors.DIM}  Note: API token count will update on next LLM call{Colors.RESET}")
 
     async def _create_summary(self, messages: list[Message], round_num: int) -> str:

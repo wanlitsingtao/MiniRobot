@@ -88,6 +88,7 @@ def is_retryable_exception(e: Exception) -> bool:
     使用 duck typing 检测 status_code 属性（openai/anthropic 的 APIStatusError 均有该字段），
     避免 retry 模块直接依赖具体 SDK，保持通用性。
     """
+    # 1. Try direct status_code attribute
     status = getattr(e, "status_code", None)
     if status is not None and isinstance(status, int):
         # 429 限流和 5xx 服务端错误 → 可重试
@@ -95,7 +96,26 @@ def is_retryable_exception(e: Exception) -> bool:
             return True
         # 其余 4xx 客户端错误 → 确定性失败，不重试
         return False
-    # 无 status_code（网络超时、连接错误等）→ 默认重试
+    # 2. Try response.status_code (some SDKs store it on the response object)
+    response = getattr(e, "response", None)
+    if response is not None:
+        resp_status = getattr(response, "status_code", None)
+        if resp_status is not None and isinstance(resp_status, int):
+            if resp_status == 429 or resp_status >= 500:
+                return True
+            return False
+    # 3. Fallback: parse from exception string (e.g. "Error code: 400 - ...")
+    #    Belt-and-suspenders for SDK versions where the status_code attribute is
+    #    not directly accessible on the raised exception.
+    error_str = str(e)
+    import re
+    match = re.search(r'Error code: (\d{3})', error_str)
+    if match:
+        code = int(match.group(1))
+        if code == 429 or code >= 500:
+            return True
+        return False
+    # 4. No status found (timeout, connection error) → retry
     return True
 
 

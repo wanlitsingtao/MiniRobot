@@ -40,6 +40,7 @@ class LLMClient:
         api_base: str = "https://api.minimaxi.com",
         model: str = "MiniMax-M2.5",
         retry_config: RetryConfig | None = None,
+        enable_thinking: bool = True,
     ):
         """Initialize LLM client with specified provider.
 
@@ -51,6 +52,10 @@ class LLMClient:
                      For third-party APIs (e.g., https://api.siliconflow.cn/v1), used as-is.
             model: Model name to use
             retry_config: Optional retry configuration
+            enable_thinking: Whether to enable thinking/reasoning mode (OpenAI provider
+                     only). Defaults to True (enabled) for programming/complex-reasoning
+                     tasks; the agent's summarization preserves recent rounds verbatim
+                     (incl. reasoning_content) so the passback requirement is satisfied.
         """
         self.provider = provider
         self.api_key = api_key
@@ -94,6 +99,7 @@ class LLMClient:
                 api_base=full_api_base,
                 model=model,
                 retry_config=retry_config,
+                enable_thinking=enable_thinking,
             )
         else:
             raise ValueError(f"Unsupported provider: {provider}")

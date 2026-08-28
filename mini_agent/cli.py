@@ -586,6 +586,11 @@ def _sync_cli_conversation_to_dashboard(agent, workspace_dir: Path, title_hint: 
 
         for i, m in enumerate(agent.messages):
             content = m.content or ""
+            # Normalize non-string content (multimodal list blocks) to JSON string,
+            # otherwise content.startswith() below crashes with
+            # "'list' object has no attribute 'startswith'"
+            if not isinstance(content, str):
+                content = json.dumps(content, ensure_ascii=False)
             # 过滤掉自动生成的 Assistant Execution Summary
             if content.startswith("[Assistant Execution Summary]"):
                 continue
@@ -598,6 +603,9 @@ def _sync_cli_conversation_to_dashboard(agent, workspace_dir: Path, title_hint: 
         if not final_assistant_content:
             for m in reversed(agent.messages):
                 content = m.content or ""
+                # Normalize non-string content (multimodal list blocks) to JSON string
+                if not isinstance(content, str):
+                    content = json.dumps(content, ensure_ascii=False)
                 if m.role == "assistant" and content.strip() and not content.startswith("[Assistant Execution Summary]"):
                     final_assistant_content = content
                     break
@@ -718,6 +726,7 @@ async def run_agent(workspace_dir: Path, task: str = None):
         api_base=config.llm.api_base,
         model=config.llm.model,
         retry_config=retry_config if config.llm.retry.enabled else None,
+        enable_thinking=config.llm.enable_thinking,
     )
 
     # Set retry callback
